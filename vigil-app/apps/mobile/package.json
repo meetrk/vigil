@@ -1,0 +1,9 @@
+{
+  "name": "@vigil/mobile",
+  "version": "0.0.1",
+  "dependencies": {
+    "@capacitor/core": "^6",
+    "@capacitor/ios": "^6",
+    "@capacitor/cli": "^6"
+  }
+}
