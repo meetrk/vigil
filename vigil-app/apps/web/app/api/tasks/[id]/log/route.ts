@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { db, treatment_logs, treatment_tasks } from '@vigil/db'
+import { eq } from 'drizzle-orm'
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id: task_id } = await params
+    const body = await req.json() as {
+      applied_by: string
+      zone_id: string
+      photo_url?: string
+    }
+
+    const { applied_by, zone_id, photo_url } = body
+
+    if (!applied_by || !zone_id) {
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+    }
+
+    // Insert treatment log and mark task completed atomically
+    await db.insert(treatment_logs).values({
+      task_id,
+      applied_by,
+      zone_id,
+      photo_url: photo_url ?? null,
+    })
+
+    await db
+      .update(treatment_tasks)
+      .set({ status: 'completed' })
+      .where(eq(treatment_tasks.id, task_id))
+
+    return new NextResponse(null, { status: 204 })
+  } catch (err) {
+    console.error('[POST /api/tasks/[id]/log]', err)
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+  }
+}

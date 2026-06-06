@@ -1,0 +1,15 @@
+/* Vigil — global styles */
+/* Import both design-system CSS files */
+@import './dashboard.css';
+@import './worker.css';
+
+/* Base reset applied before either theme */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
