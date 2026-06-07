@@ -23,17 +23,26 @@ export function ScoutTab() {
   const [zones, setZones] = useState<Zone[]>([])
   const [detections, setDetections] = useState<Detection[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
 
   const fetchData = useCallback(async () => {
+    setLoading(true)
+    setError(false)
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 8000)
     try {
       const [zRes, dRes] = await Promise.all([
-        fetch('/api/zones'),
-        fetch('/api/detections'),
+        fetch('/api/zones', { signal: ctrl.signal }),
+        fetch('/api/detections', { signal: ctrl.signal }),
       ])
+      if (!zRes.ok || !dRes.ok) throw new Error('API error')
       const [z, d] = await Promise.all([zRes.json(), dRes.json()])
-      setZones(z)
-      setDetections(d)
+      setZones(Array.isArray(z) ? z : [])
+      setDetections(Array.isArray(d) ? d : [])
+    } catch {
+      setError(true)
     } finally {
+      clearTimeout(timer)
       setLoading(false)
     }
   }, [])
@@ -107,6 +116,15 @@ export function ScoutTab() {
             <div className="empty">
               <div className="emoji-frame" style={{ fontSize: 28 }}>🌿</div>
               <p>Loading rows…</p>
+            </div>
+          ) : error ? (
+            <div className="empty">
+              <div className="emoji-frame">
+                <Icon name="alert" size={28} style={{ color: 'var(--negative)' }} />
+              </div>
+              <h3>Can&apos;t reach server</h3>
+              <p>Make sure the dev server is running, then tap retry.</p>
+              <button className="btn btn-primary btn-sm" onClick={fetchData}>Retry</button>
             </div>
           ) : assignments.length === 0 ? (
             <div className="empty">

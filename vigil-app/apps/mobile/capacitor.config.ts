@@ -8,7 +8,7 @@ const config: CapacitorConfig = {
   // iOS simulator shares the Mac's network so localhost works.
   // For Android emulator, use 10.0.2.2 instead of localhost.
   server: {
-    url: 'http://localhost:3000/worker',
+    url: 'http://localhost:3001/worker',
     cleartext: true,
     androidScheme: 'http',
   },

@@ -29,17 +29,26 @@ export function TasksTab() {
   const [zones, setZones] = useState<Zone[]>([])
   const [filter, setFilter] = useState<Filter>('all')
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
 
   const fetchData = useCallback(async () => {
+    setLoading(true)
+    setError(false)
+    const ctrl = new AbortController()
+    const timer = setTimeout(() => ctrl.abort(), 8000)
     try {
       const [tRes, zRes] = await Promise.all([
-        fetch('/api/tasks'),
-        fetch('/api/zones'),
+        fetch('/api/tasks', { signal: ctrl.signal }),
+        fetch('/api/zones', { signal: ctrl.signal }),
       ])
+      if (!tRes.ok || !zRes.ok) throw new Error('API error')
       const [t, z] = await Promise.all([tRes.json(), zRes.json()])
-      setTasks(t)
-      setZones(z)
+      setTasks(Array.isArray(t) ? t : [])
+      setZones(Array.isArray(z) ? z : [])
+    } catch {
+      setError(true)
     } finally {
+      clearTimeout(timer)
       setLoading(false)
     }
   }, [])
@@ -103,6 +112,15 @@ export function TasksTab() {
             <div className="empty">
               <div className="emoji-frame" style={{ fontSize: 28 }}>📋</div>
               <p>Loading tasks…</p>
+            </div>
+          ) : error ? (
+            <div className="empty">
+              <div className="emoji-frame">
+                <Icon name="alert" size={28} style={{ color: 'var(--negative)' }} />
+              </div>
+              <h3>Can&apos;t reach server</h3>
+              <p>Make sure the dev server is running, then tap retry.</p>
+              <button className="btn btn-primary btn-sm" onClick={fetchData}>Retry</button>
             </div>
           ) : visible.length === 0 ? (
             <div className="empty">
