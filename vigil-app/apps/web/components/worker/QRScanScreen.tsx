@@ -99,7 +99,10 @@ export function QRScanScreen({ zoneLabel, onScanned, onBack }: QRScanScreenProps
           left: 0,
           right: 0,
           zIndex: 20,
-          padding: '14px 16px 10px',
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 14px)',
+          paddingLeft: 16,
+          paddingRight: 16,
+          paddingBottom: 10,
           background: 'linear-gradient(to bottom, rgba(0,0,0,.7) 0%, transparent 100%)',
         }}
       >
@@ -117,9 +120,10 @@ export function QRScanScreen({ zoneLabel, onScanned, onBack }: QRScanScreenProps
       {/* Camera */}
       <video
         ref={videoRef}
+        autoPlay
         playsInline
         muted
-        style={{ width: '100%', height: '100%', objectFit: 'cover', display: cameraError ? 'none' : 'block' }}
+        style={{ flex: 1, width: '100%', objectFit: 'cover', display: cameraError ? 'none' : 'block', minHeight: 0 }}
       />
       <canvas ref={canvasRef} style={{ display: 'none' }} />
 

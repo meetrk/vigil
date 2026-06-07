@@ -445,13 +445,21 @@ image-slot {
 
 /* Mobile / simulator: hide phone frame, go full screen */
 @media (max-width: 500px) {
+  body { background: var(--canvas-soft) !important; }
   .worker-desktop-shell { display: none; }
   .worker-mobile-shell {
     display: flex;
     flex-direction: column;
+    width: 100%;
     min-height: 100vh;
     min-height: 100dvh;
     background: var(--canvas-soft);
     overflow: hidden;
+    /* Push content below iOS status bar */
+    padding-top: env(safe-area-inset-top);
+  }
+  /* Respect home indicator at the bottom */
+  .worker-mobile-shell .tabbar {
+    padding-bottom: max(26px, env(safe-area-inset-bottom));
   }
 }
