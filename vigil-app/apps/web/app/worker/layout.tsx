@@ -29,75 +29,54 @@ function StatusBar() {
   )
 }
 
-export default function WorkerLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+function TabBar({ pathname }: { pathname: string }) {
+  return (
+    <div className="tabbar">
+      <Link href="/worker" className={`tab${pathname === '/worker' ? ' active' : ''}`} style={{ textDecoration: 'none' }}>
+        <span className="tabicon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 2a9 9 0 0 1 9 9c0 4.97-4.03 9-9 9a9 9 0 0 1 0-18z"/>
+            <path d="M12 6v6l4 2"/>
+          </svg>
+        </span>
+        Scout
+      </Link>
+      <Link href="/worker/tasks" className={`tab${pathname.startsWith('/worker/tasks') ? ' active' : ''}`} style={{ textDecoration: 'none' }}>
+        <span className="tabicon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+        </span>
+        Tasks
+      </Link>
+    </div>
+  )
+}
+
+export default function WorkerLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'radial-gradient(1200px 700px at 50% -10%, #1d4708 0%, transparent 60%), #0f2200',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px',
-      }}
-    >
-      <div
-        style={{
-          position: 'relative',
-          width: 390,
-          height: 844,
-          maxHeight: 'calc(100vh - 40px)',
-          background: 'var(--canvas-soft, #e8ebe6)',
-          borderRadius: 46,
-          boxShadow: '0 40px 90px -20px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04)',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        <StatusBar />
+    <>
+      {/* ── Desktop: phone-in-browser frame ── */}
+      <div className="worker-desktop-shell">
+        <div className="worker-phone">
+          <StatusBar />
+          <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
+            {children}
+          </div>
+          <TabBar pathname={pathname} />
+        </div>
+      </div>
 
-        {/* Main content area */}
+      {/* ── Mobile / simulator: full screen ── */}
+      <div className="worker-mobile-shell">
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
           {children}
         </div>
-
-        {/* Tab bar */}
-        <div className="tabbar">
-          <Link
-            href="/worker"
-            className={`tab${pathname === '/worker' ? ' active' : ''}`}
-            style={{ textDecoration: 'none' }}
-          >
-            <span className="tabicon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2a9 9 0 0 1 9 9c0 4.97-4.03 9-9 9a9 9 0 0 1 0-18z"/>
-                <path d="M12 6v6l4 2"/>
-              </svg>
-            </span>
-            Scout
-          </Link>
-          <Link
-            href="/worker/tasks"
-            className={`tab${pathname.startsWith('/worker/tasks') ? ' active' : ''}`}
-            style={{ textDecoration: 'none' }}
-          >
-            <span className="tabicon">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M9 11l3 3L22 4"/>
-                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
-              </svg>
-            </span>
-            Tasks
-          </Link>
-        </div>
+        <TabBar pathname={pathname} />
       </div>
-    </div>
+    </>
   )
 }
