@@ -153,6 +153,7 @@ export function TasksTab() {
       <TaskDetailScreen
         task={screen.task}
         zone={zoneMap[screen.task.zone_id]}
+        zones={zones}
         onBack={() => setScreen({ name: 'list' })}
         onStarted={(updated) => setScreen({ name: 'detail', task: updated })}
         onLogTreatment={(task) => setScreen({ name: 'logger', task })}
@@ -168,6 +169,7 @@ export function TasksTab() {
         <TaskDetailScreen
           task={screen.task}
           zone={zone}
+          zones={zones}
           onBack={() => setScreen({ name: 'detail', task: screen.task })}
           onStarted={() => {}}
           onLogTreatment={() => {}}
