@@ -72,6 +72,8 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
 
       {/* ── Mobile / simulator: full screen ── */}
       <div className="worker-mobile-shell">
+        {/* Safe-area spacer — pushes content below the status bar */}
+        <div className="safe-area-top" />
         <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
           {children}
         </div>
