@@ -1,0 +1,11 @@
+node_modules/
+
+# iOS build artifacts (keep project files, ignore build output)
+ios/App/Pods/
+ios/App/App/public/
+ios/App/.xcode.env.local
+ios/DerivedData/
+
+# Android build artifacts
+android/app/build/
+android/.gradle/
