@@ -164,7 +164,7 @@ export function TasksTab() {
   if (screen.name === 'logger') {
     const zone = zoneMap[screen.task.zone_id]
     return (
-      <div style={{ position: 'relative', height: '100%' }}>
+      <div style={{ position: 'absolute', inset: 0 }}>
         <TaskDetailScreen
           task={screen.task}
           zone={zone}
