@@ -405,3 +405,14 @@ image-slot {
 .txt-body { color: var(--body); }
 .fade-up { animation: fadeIn .32s ease both; }
 /* flash: keep a visible base so a frozen timeline doesn't matter (JS unmounts it) */
+
+/* ── Input ── */
+.input {
+  width: 100%; padding: 14px 16px;
+  border-radius: var(--r-md); border: 1.5px solid var(--canvas-line);
+  background: var(--canvas); color: var(--ink);
+  font-family: var(--font-body); font-size: 16px;
+  outline: none; transition: border-color .14s;
+}
+.input:focus { border-color: var(--primary); }
+.input::placeholder { color: var(--mute); }

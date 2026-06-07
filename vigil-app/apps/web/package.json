@@ -7,9 +7,10 @@
     "start": "next start"
   },
   "dependencies": {
-    "@vigil/db": "*",
     "@vigil/api": "*",
+    "@vigil/db": "*",
     "@vigil/types": "*",
+    "jsqr": "^1.4.0",
     "next": "15",
     "react": "^19",
     "react-dom": "^19"
