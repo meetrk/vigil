@@ -69,8 +69,9 @@ export function TasksTab() {
   // ── List ─────────────────────────────────────────────────────
   if (screen.name === 'list') {
     return (
-      <div className="screen fade-enter" style={{ background: 'var(--canvas-soft)' }}>
-        <div className="screen-head">
+      {/* overflow:hidden on screen; only the card list scrolls — chips never get covered */}
+      <div className="screen fade-enter" style={{ background: 'var(--canvas-soft)', overflow: 'hidden' }}>
+        <div className="screen-head" style={{ flex: '0 0 auto' }}>
           <div style={{ padding: '8px 20px 0' }}>
             <div className="eyebrow" style={{ marginBottom: 4 }}>Assigned to you</div>
             <div className="largetitle">Tasks</div>
@@ -80,8 +81,8 @@ export function TasksTab() {
           </div>
         </div>
 
-        {/* Filter chips */}
-        <div style={{ padding: '0 20px 14px', display: 'flex', gap: 8, overflowX: 'auto' }}>
+        {/* Filter chips — fixed strip above the scrollable list */}
+        <div style={{ flex: '0 0 auto', padding: '0 20px 14px', display: 'flex', gap: 8, overflowX: 'auto', background: 'var(--canvas-soft)' }}>
           {(Object.keys(FILTER_LABELS) as Filter[]).map((f) => {
             const count = f === 'all' ? tasks.length : tasks.filter((t) => t.status === f).length
             return (
@@ -107,7 +108,7 @@ export function TasksTab() {
           })}
         </div>
 
-        <div className="scroll-body" style={{ paddingTop: 0 }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: '4px 20px 28px' }}>
           {loading ? (
             <div className="empty">
               <div className="emoji-frame" style={{ fontSize: 28 }}>📋</div>
