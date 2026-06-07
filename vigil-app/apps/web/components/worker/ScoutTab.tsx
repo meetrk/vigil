@@ -1,0 +1,227 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import { AssignmentCard, buildAssignments, type Assignment } from './AssignmentCard'
+import { QRScanScreen } from './QRScanScreen'
+import { LiveWalkScreen } from './LiveWalkScreen'
+import { PestSheet } from './PestSheet'
+import { SuccessToast } from './SuccessToast'
+import { Icon } from './icons'
+import type { Zone, Detection } from '@vigil/types'
+
+type Screen =
+  | { name: 'list' }
+  | { name: 'qr_scan'; assignment: Assignment }
+  | { name: 'live_walk'; zone: Zone }
+  | { name: 'pest_sheet'; zone: Zone; photoUri?: string }
+  | { name: 'success'; species: string; zoneLabel: string }
+
+const WORKER_NAME = 'Meet'
+
+export function ScoutTab() {
+  const [screen, setScreen] = useState<Screen>({ name: 'list' })
+  const [zones, setZones] = useState<Zone[]>([])
+  const [detections, setDetections] = useState<Detection[]>([])
+  const [loading, setLoading] = useState(true)
+
+  const fetchData = useCallback(async () => {
+    try {
+      const [zRes, dRes] = await Promise.all([
+        fetch('/api/zones'),
+        fetch('/api/detections'),
+      ])
+      const [z, d] = await Promise.all([zRes.json(), dRes.json()])
+      setZones(z)
+      setDetections(d)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  async function resolveTagCode(tagCode: string): Promise<Zone | null> {
+    const res = await fetch(`/api/zones?tag_code=${encodeURIComponent(tagCode)}`)
+    if (!res.ok) return null
+    const data = await res.json()
+    return Array.isArray(data) ? data[0] ?? null : data
+  }
+
+  async function handleQRScanned(tagCode: string) {
+    if (screen.name !== 'qr_scan') return
+    const zone = await resolveTagCode(tagCode)
+    if (zone) {
+      setScreen({ name: 'live_walk', zone })
+    } else {
+      // Tag not found — warn and stay on scanner
+      alert(`Tag "${tagCode}" not found. Check the row number.`)
+    }
+  }
+
+  async function handleLogged(species: string, confidence: number, severity: 'low' | 'medium' | 'high') {
+    if (screen.name !== 'pest_sheet') return
+    const zone = screen.zone
+
+    await fetch('/api/detections', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        zone_id: zone.id,
+        species,
+        confidence: confidence / 100,
+        severity,
+        confirmed_by: WORKER_NAME,
+      }),
+    })
+
+    setScreen({ name: 'success', species, zoneLabel: zone.label })
+
+    // Auto-return to live walk after 2.5s
+    setTimeout(() => {
+      setScreen({ name: 'live_walk', zone })
+      fetchData()
+    }, 2500)
+  }
+
+  const assignments = buildAssignments(zones, detections)
+
+  // ── Screens ──────────────────────────────────────────────────
+
+  if (screen.name === 'list') {
+    return (
+      <div className="screen fade-enter" style={{ background: 'var(--canvas-soft)' }}>
+        <div className="screen-head">
+          <div style={{ padding: '8px 20px 0' }}>
+            <div className="eyebrow" style={{ marginBottom: 4 }}>Today&apos;s Assignments</div>
+            <div className="largetitle">Scout</div>
+            <div className="subtitle">
+              {loading ? 'Loading…' : `${assignments.length} rows · sorted by risk`}
+            </div>
+          </div>
+        </div>
+
+        <div className="scroll-body">
+          {loading ? (
+            <div className="empty">
+              <div className="emoji-frame" style={{ fontSize: 28 }}>🌿</div>
+              <p>Loading rows…</p>
+            </div>
+          ) : assignments.length === 0 ? (
+            <div className="empty">
+              <div className="emoji-frame">
+                <Icon name="leaf" size={32} />
+              </div>
+              <h3>No rows assigned</h3>
+              <p>Check back after the farm leader assigns scouting tasks.</p>
+            </div>
+          ) : (
+            <div className="stack">
+              {assignments.map((a) => (
+                <AssignmentCard
+                  key={a.zone.id}
+                  assignment={a}
+                  onStart={(assignment) => setScreen({ name: 'qr_scan', assignment })}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  if (screen.name === 'qr_scan') {
+    return (
+      <QRScanScreen
+        zoneLabel={screen.assignment.zone.label}
+        onScanned={handleQRScanned}
+        onBack={() => setScreen({ name: 'list' })}
+      />
+    )
+  }
+
+  if (screen.name === 'live_walk') {
+    return (
+      <LiveWalkScreen
+        zone={screen.zone}
+        onBack={() => setScreen({ name: 'list' })}
+        onFlag={(photoUri) => setScreen({ name: 'pest_sheet', zone: screen.zone, photoUri })}
+      />
+    )
+  }
+
+  if (screen.name === 'pest_sheet') {
+    return (
+      <div
+        className="screen fade-enter"
+        style={{ background: 'var(--canvas-soft)', position: 'relative' }}
+      >
+        {/* Dim background so sheet overlays are visible */}
+        <LiveWalkScreen
+          zone={screen.zone}
+          onBack={() => setScreen({ name: 'live_walk', zone: screen.zone })}
+          onFlag={() => {}}
+        />
+        <PestSheet
+          zoneLabel={screen.zone.label}
+          onClose={() => setScreen({ name: 'live_walk', zone: screen.zone })}
+          onLogged={handleLogged}
+        />
+      </div>
+    )
+  }
+
+  if (screen.name === 'success') {
+    return (
+      <div
+        className="screen"
+        style={{
+          background: '#0a1a0c',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+          paddingBottom: 40,
+        }}
+      >
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 12,
+            color: 'rgba(255,255,255,.25)',
+          }}
+        >
+          <div
+            style={{
+              width: 80,
+              height: 80,
+              borderRadius: 99,
+              background: 'rgba(46,173,75,.15)',
+              display: 'grid',
+              placeItems: 'center',
+              color: '#2ead4b',
+            }}
+          >
+            <Icon name="check" size={40} stroke={2.5} />
+          </div>
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ fontWeight: 700, fontSize: 18, color: '#fff' }}>Detection logged</div>
+            <div style={{ fontSize: 14, color: 'rgba(255,255,255,.4)', marginTop: 4 }}>
+              Returning to walk…
+            </div>
+          </div>
+        </div>
+        <SuccessToast
+          title={`${screen.species} logged`}
+          subtitle={`${screen.zoneLabel} · confirmed by ${WORKER_NAME}`}
+        />
+      </div>
+    )
+  }
+
+  return null
+}
