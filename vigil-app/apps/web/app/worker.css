@@ -455,3 +455,8 @@ image-slot {
     overflow: hidden;
   }
 }
+
+@media (max-width: 500px) {
+  body { background: var(--canvas-soft) !important; }
+  .worker-mobile-shell { width: 100%; }
+}
