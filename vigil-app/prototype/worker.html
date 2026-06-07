@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virgil — Worker App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ── Vigil worker app — design tokens & screens ─────────────── */
+:root {
+  --bg:      #080D09;
+  --bg-cam:  #0A0F0B;
+  --surface: #0B120D;
+  --green:   #4ADE80;
+  --green-deep: #04140A;
+  --text:    #F1F6F2;
+  --muted:   rgba(241,246,242,0.52);
+  --faint:   rgba(241,246,242,0.30);
+  --line:    rgba(241,246,242,0.08);
+  --red:     #FF5C5C;
+  --amber:   #FFB23E;
+}
+
+html, body { margin: 0; height: 100%; background: #000; }
+* { box-sizing: border-box; }
+
+.vigil-stage {
+  position: fixed; inset: 0; background: #000;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.vigil-scaler { transform-origin: center center; }
+
+/* device content surface */
+.screen {
+  position: absolute; inset: 0; background: var(--bg);
+  color: var(--text); overflow: hidden;
+  font-family: 'Inter', -apple-system, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen { animation: screen-in .34s cubic-bezier(.22,1,.36,1); }
+}
+@keyframes screen-in { from { transform: translateY(6px); } to { transform: translateY(0); } }
+
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* ════════════ SCREEN 1 — ASSIGNMENT ════════════ */
+.asn { display: flex; flex-direction: column; height: 100%; }
+
+.asn-head { padding: 66px 24px 16px; flex-shrink: 0; }
+.asn-kicker {
+  font-size: 12px; font-weight: 600; letter-spacing: .22em;
+  text-transform: uppercase; color: var(--green);
+}
+.asn-title {
+  font-size: 32px; font-weight: 300; letter-spacing: -.02em;
+  margin: 8px 0 0; line-height: 1.05;
+}
+.asn-title b { font-weight: 800; }
+.asn-tally { display: flex; gap: 18px; margin-top: 16px; }
+.asn-tally div {
+  display: flex; align-items: baseline; gap: 7px;
+  font-size: 13px; color: var(--muted); font-weight: 500;
+}
+.asn-tally .n { font-size: 17px; font-weight: 800; color: var(--text); }
+.dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; }
+.dot.high { background: var(--red); }
+.dot.med  { background: var(--amber); }
+.dot.low  { background: var(--green); }
+
+.asn-list {
+  flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 14px 8px;
+  display: flex; flex-direction: column; gap: 4px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none; -ms-overflow-style: none;
+}
+.asn-list::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+.row-item {
+  display: flex; align-items: center; gap: 16px;
+  padding: 16px 14px 16px 13px; min-height: 78px;
+  border-radius: 16px; cursor: pointer; position: relative;
+  border: 1px solid transparent;
+  transition: background .16s, border-color .16s;
+}
+.row-item:active { background: rgba(241,246,242,0.04); }
+.row-item.sel { background: rgba(74,222,128,0.07); border-color: rgba(74,222,128,0.28); }
+
+.row-bar { width: 4px; align-self: stretch; border-radius: 4px; flex-shrink: 0; }
+.row-bar.high { background: var(--red); }
+.row-bar.med  { background: var(--amber); }
+.row-bar.low  { background: var(--green); }
+.row-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; align-self: center; }
+.row-dot.high { background: var(--red); }
+.row-dot.med  { background: var(--amber); }
+.row-dot.low  { background: var(--green); }
+
+.row-id { flex-shrink: 0; min-width: 56px; }
+.row-id .k {
+  font-size: 10px; font-weight: 600; letter-spacing: .18em;
+  text-transform: uppercase; color: var(--faint);
+}
+.row-id .v { font-size: 32px; font-weight: 800; line-height: 1; margin-top: 2px; letter-spacing: -.02em; }
+
+.row-note { flex: 1; min-width: 0; }
+.row-note .t {
+  font-size: 16px; font-weight: 500; line-height: 1.25;
+  text-wrap: pretty;
+}
+.row-note .m {
+  font-size: 12px; font-weight: 500; color: var(--muted);
+  margin-top: 4px; letter-spacing: .02em;
+}
+.row-chev { flex-shrink: 0; opacity: .5; }
+.row-item.sel .row-chev { opacity: 1; color: var(--green); }
+
+.asn-foot { padding: 12px 18px calc(34px + 14px); flex-shrink: 0; }
+.start-btn {
+  width: 100%; min-height: 58px; border: none; border-radius: 18px;
+  background: var(--green); color: var(--green-deep);
+  font-family: inherit; font-size: 18px; font-weight: 800; letter-spacing: -.01em;
+  display: flex; align-items: center; justify-content: center; gap: 11px;
+  cursor: pointer; transition: transform .12s, filter .12s;
+}
+.start-btn:active { transform: scale(.975); filter: brightness(.95); }
+
+/* ════════════ SCREEN 2 — LIVE WALK ════════════ */
+.walk { position: absolute; inset: 0; background: var(--bg-cam); overflow: hidden; color: var(--text); }
+.cam-base {
+  position: absolute; inset: 0; background: var(--bg-cam);
+}
+.cam-video {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.cam-grade {
+  position: absolute; inset: 0; pointer-events: none;
+  background: rgba(8,13,9,0.20);
+  box-shadow: inset 0 0 170px 50px rgba(0,0,0,0.58);
+}
+
+.walk-ui { position: absolute; inset: 0; pointer-events: none; }
+.walk-ui > * { pointer-events: auto; }
+
+/* top — exit + progress */
+.walk-top {
+  position: absolute; top: 52px; left: 0; right: 0;
+  padding: 0 16px; display: flex; align-items: center; gap: 12px;
+}
+.walk-exit {
+  width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%;
+  background: rgba(8,13,9,0.5); border: 1px solid rgba(255,255,255,0.12);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--text);
+}
+.walk-prog { flex: 1; }
+.walk-prog-meta {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 7px;
+}
+.walk-prog-meta .k {
+  font-size: 10px; font-weight: 600; letter-spacing: .2em;
+  text-transform: uppercase; color: rgba(255,255,255,0.6);
+}
+.walk-prog-meta .p { font-size: 13px; font-weight: 700; color: var(--green); }
+.walk-prog-track {
+  height: 3px; background: rgba(255,255,255,0.16); border-radius: 3px; overflow: hidden;
+}
+.walk-prog-fill {
+  height: 100%; background: var(--green); border-radius: 3px;
+  transition: width .35s linear;
+}
+
+/* center — scan frame */
+.scan {
+  position: absolute; top: 47%; left: 50%;
+  width: 232px; height: 232px; transform: translate(-50%,-50%);
+  cursor: pointer;
+}
+.scan-c { position: absolute; width: 34px; height: 34px; border: 2.5px solid var(--green); }
+.scan-c.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 4px; }
+.scan-c.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 4px; }
+.scan-c.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 4px; }
+.scan-c.br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 4px; }
+.scan-line {
+  position: absolute; left: 6px; right: 6px; top: 0; height: 1.5px;
+  background: var(--green); opacity: .55; box-shadow: 0 0 10px rgba(74,222,128,.7);
+}
+.scan.armed .scan-c { animation: scan-pulse 2.4s ease-in-out infinite; }
+.scan.armed .scan-line { animation: scan-sweep 2.6s cubic-bezier(.5,0,.5,1) infinite; }
+@keyframes scan-pulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes scan-sweep { 0% { top: 4px; opacity: 0; } 12% { opacity: .55; } 88% { opacity: .55; } 100% { top: calc(100% - 4px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .scan.armed .scan-c, .scan.armed .scan-line { animation: none; }
+  .scan-line { opacity: .3; }
+}
+
+/* species detection label */
+.species {
+  position: absolute; left: 50%; top: calc(47% + 142px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 9px;
+  padding: 9px 15px; border-radius: 999px;
+  background: rgba(8,13,9,0.62); border: 1px solid rgba(255,255,255,0.12);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  white-space: nowrap;
+  opacity: 0; transition: opacity .4s ease, transform .4s ease;
+  pointer-events: none;
+}
+.species.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+.species .sd { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+.species .st { font-size: 13px; font-weight: 600; letter-spacing: .01em; }
+.species .st i { font-style: italic; font-weight: 500; color: rgba(241,246,242,0.85); }
+
+/* bottom — row + pace */
+.walk-bottom {
+  position: absolute; bottom: 40px; left: 20px; right: 20px;
+  display: flex; justify-content: space-between; align-items: flex-end;
+}
+.walk-loc .k {
+  font-size: 10px; font-weight: 600; letter-spacing: .2em;
+  text-transform: uppercase; color: rgba(255,255,255,0.55);
+}
+.walk-loc .r { font-size: 22px; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; margin-top: 3px; }
+.walk-loc .d { font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.6); margin-top: 3px; letter-spacing: .04em; }
+.walk-pace { text-align: right; }
+.walk-pace .k {
+  font-size: 10px; font-weight: 600; letter-spacing: .2em;
+  text-transform: uppercase; color: rgba(255,255,255,0.55);
+}
+.walk-pace .s { font-size: 14px; font-weight: 700; color: var(--green); margin-top: 4px; letter-spacing: .02em; }
+.pace-bars { display: flex; gap: 3px; align-items: flex-end; height: 16px; margin-top: 6px; justify-content: flex-end; }
+.pace-bars span { width: 3px; background: var(--green); border-radius: 2px; height: 40%; animation: pace 1s ease-in-out infinite; }
+.pace-bars span:nth-child(2) { animation-delay: .15s; }
+.pace-bars span:nth-child(3) { animation-delay: .3s; }
+.pace-bars span:nth-child(4) { animation-delay: .45s; }
+@keyframes pace { 0%,100% { height: 30%; } 50% { height: 100%; } }
+@media (prefers-reduced-motion: reduce) { .pace-bars span { animation: none; height: 70%; } }
+
+/* ════════════ SCREEN 3 — PEST SHEET ════════════ */
+.scrim {
+  position: absolute; inset: 0; background: rgba(0,0,0,0.32);
+  opacity: 0; transition: opacity .4s ease; pointer-events: none;
+}
+.scrim.open { opacity: 1; }
+
+.sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5;
+  background: var(--surface); border-top: 1px solid var(--line);
+  color: var(--text);
+  border-radius: 26px 26px 0 0;
+  padding: 12px 22px calc(34px + 16px);
+  box-shadow: 0 -24px 70px rgba(0,0,0,0.6);
+  transform: translateY(112%);
+  transition: transform .44s cubic-bezier(.22,1,.36,1);
+  overflow: hidden;
+}
+.sheet.open { transform: translateY(0); }
+.sheet-count {
+  position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--green); transform-origin: left center;
+}
+.sheet.open .sheet-count { animation: countdown var(--dismiss-dur, 6s) linear forwards; }
+@keyframes countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+.sheet-grab { width: 40px; height: 4px; border-radius: 4px; background: rgba(255,255,255,0.22); margin: 4px auto 16px; }
+
+.sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.sheet-head .k {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--red);
+}
+.sheet-head .k .blip { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: blip 1.1s ease-in-out infinite; }
+@keyframes blip { 0%,100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .sheet-head .k .blip { animation: none; } }
+
+.pill {
+  font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  padding: 6px 12px; border-radius: 999px;
+}
+.pill.high { background: rgba(255,92,92,0.16); color: var(--red); }
+.pill.med  { background: rgba(255,178,62,0.16); color: var(--amber); }
+.pill.low  { background: rgba(74,222,128,0.16); color: var(--green); }
+
+.sheet-name { font-size: 33px; font-weight: 800; letter-spacing: -.025em; line-height: 1; font-style: italic; color: var(--green); }
+.sheet-common { font-size: 14px; font-weight: 500; color: var(--muted); margin-top: 8px; letter-spacing: .01em; }
+
+.sheet-grid {
+  display: flex; gap: 14px; margin: 22px 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  padding: 18px 0;
+}
+.sheet-grid .cell { flex: 1; }
+.sheet-grid .cell + .cell { border-left: 1px solid var(--line); padding-left: 18px; }
+.cell .k { font-size: 10px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--faint); }
+.cell .conf { display: flex; align-items: baseline; gap: 2px; margin-top: 6px; }
+.cell .conf .big { font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.cell .conf .pct { font-size: 16px; font-weight: 700; color: var(--muted); }
+.conf-track { height: 3px; background: rgba(241,246,242,0.12); border-radius: 3px; margin-top: 9px; overflow: hidden; }
+.conf-fill { height: 100%; background: var(--green); border-radius: 3px; }
+.cell .loc { font-size: 17px; font-weight: 700; margin-top: 6px; letter-spacing: -.01em; line-height: 1.25; }
+.cell .loc small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 4px; letter-spacing: .03em; }
+
+.sheet-action {
+  display: flex; gap: 11px; align-items: flex-start;
+  font-size: 15px; font-weight: 500; line-height: 1.35; color: var(--text);
+  margin-bottom: 22px; text-wrap: pretty;
+}
+.sheet-action svg { flex-shrink: 0; margin-top: 1px; color: var(--green); }
+
+.sheet-btns { display: flex; gap: 12px; }
+.btn {
+  flex: 1; min-height: 54px; border-radius: 16px; cursor: pointer;
+  font-family: inherit; font-size: 16px; font-weight: 700; letter-spacing: -.01em;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  transition: transform .12s, filter .12s, background .12s;
+}
+.btn:active { transform: scale(.97); }
+.btn-secondary { background: rgba(241,246,242,0.07); color: var(--text); border: 1px solid var(--line); }
+.btn-secondary:active { background: rgba(241,246,242,0.12); }
+.btn-primary { background: var(--green); color: var(--green-deep); border: none; }
+.btn-primary:active { filter: brightness(.95); }
+
+/* toast */
+.toast {
+  position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%) translateY(8px);
+  background: rgba(8,13,9,0.88); border: 1px solid rgba(255,255,255,0.12);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  color: var(--text); font-size: 13px; font-weight: 600; letter-spacing: .01em;
+  padding: 11px 18px; border-radius: 999px; white-space: nowrap; z-index: 8;
+  display: flex; align-items: center; gap: 9px;
+  opacity: 0; pointer-events: none; transition: opacity .3s ease, transform .3s ease;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast .sd { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+
+/* tweaks panel */
+.twk-panel{position:fixed;right:16px;bottom:16px;z-index:2147483646;width:280px;
+  max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+  transform:scale(var(--dc-inv-zoom,1));transform-origin:bottom right;
+  background:rgba(250,249,247,.78);color:#29261b;
+  -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+  border:.5px solid rgba(255,255,255,.6);border-radius:14px;
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 12px 40px rgba(0,0,0,.18);
+  font:11.5px/1.4 ui-sans-serif,system-ui,-apple-system,sans-serif;overflow:hidden}
+.twk-hd{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 8px 10px 14px;cursor:move;user-select:none}
+.twk-hd b{font-size:12px;font-weight:600;letter-spacing:.01em}
+.twk-x{appearance:none;border:0;background:transparent;color:rgba(41,38,27,.55);
+  width:22px;height:22px;border-radius:6px;cursor:default;font-size:13px;line-height:1}
+.twk-x:hover{background:rgba(0,0,0,.06);color:#29261b}
+.twk-body{padding:2px 14px 14px;display:flex;flex-direction:column;gap:10px;
+  overflow-y:auto;overflow-x:hidden;min-height:0;
+  scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.15) transparent}
+.twk-row{display:flex;flex-direction:column;gap:5px}
+.twk-row-h{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+.twk-lbl{display:flex;justify-content:space-between;align-items:baseline;color:rgba(41,38,27,.72)}
+.twk-lbl>span:first-child{font-weight:500}
+.twk-val{color:rgba(41,38,27,.5);font-variant-numeric:tabular-nums}
+.twk-sect{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  color:rgba(41,38,27,.45);padding:10px 0 0}
+.twk-sect:first-child{padding-top:0}
+.twk-slider{appearance:none;-webkit-appearance:none;width:100%;height:4px;margin:6px 0;
+  border-radius:999px;background:rgba(0,0,0,.12);outline:none}
+.twk-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+  width:14px;height:14px;border-radius:50%;background:#fff;
+  border:.5px solid rgba(0,0,0,.12);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:default}
+.twk-seg{position:relative;display:flex;padding:2px;border-radius:8px;
+  background:rgba(0,0,0,.06);user-select:none}
+.twk-seg-thumb{position:absolute;top:2px;bottom:2px;border-radius:6px;
+  background:rgba(255,255,255,.9);box-shadow:0 1px 2px rgba(0,0,0,.12);
+  transition:left .15s cubic-bezier(.3,.7,.4,1),width .15s}
+.twk-seg button{appearance:none;position:relative;z-index:1;flex:1;border:0;
+  background:transparent;color:inherit;font:inherit;font-weight:500;min-height:22px;
+  border-radius:6px;cursor:default;padding:4px 6px;line-height:1.2}
+.twk-toggle{position:relative;width:32px;height:18px;border:0;border-radius:999px;
+  background:rgba(0,0,0,.15);transition:background .15s;cursor:default;padding:0}
+.twk-toggle[data-on="1"]{background:#34c759}
+.twk-toggle i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.twk-toggle[data-on="1"] i{transform:translateX(14px)}
+.twk-chips{display:flex;gap:6px}
+.twk-chip{position:relative;appearance:none;flex:1;min-width:0;height:46px;
+  padding:0;border:0;border-radius:6px;overflow:hidden;cursor:default;
+  box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.06);
+  transition:transform .12s cubic-bezier(.3,.7,.4,1),box-shadow .12s}
+.twk-chip:hover{transform:translateY(-1px);box-shadow:0 0 0 .5px rgba(0,0,0,.18),0 4px 10px rgba(0,0,0,.12)}
+.twk-chip[data-on="1"]{box-shadow:0 0 0 1.5px rgba(0,0,0,.85),0 2px 6px rgba(0,0,0,.15)}
+.twk-chip>span{position:absolute;top:0;bottom:0;right:0;width:34%;
+  display:flex;flex-direction:column;box-shadow:-1px 0 0 rgba(0,0,0,.1)}
+.twk-chip>span>i{flex:1;box-shadow:0 -1px 0 rgba(0,0,0,.1)}
+.twk-chip>span>i:first-child{box-shadow:none}
+.twk-chip svg{position:absolute;top:6px;left:6px;width:13px;height:13px;
+  filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" crossorigin></script>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ─────────────────── iOS Device Frame ───────────────────
+function IOSStatusBar({ dark = false, time = '9:41' }) {
+  const c = dark ? '#fff' : '#000';
+  return (
+    <div style={{
+      display: 'flex', gap: 154, alignItems: 'center', justifyContent: 'center',
+      padding: '21px 24px 19px', boxSizing: 'border-box',
+      position: 'relative', zIndex: 20, width: '100%',
+    }}>
+      <div style={{ flex: 1, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', paddingTop: 1.5 }}>
+        <span style={{ fontFamily: '-apple-system, "SF Pro", system-ui', fontWeight: 590, fontSize: 17, lineHeight: '22px', color: c }}>{time}</span>
+      </div>
+      <div style={{ flex: 1, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, paddingTop: 1, paddingRight: 1 }}>
+        <svg width="19" height="12" viewBox="0 0 19 12">
+          <rect x="0" y="7.5" width="3.2" height="4.5" rx="0.7" fill={c}/>
+          <rect x="4.8" y="5" width="3.2" height="7" rx="0.7" fill={c}/>
+          <rect x="9.6" y="2.5" width="3.2" height="9.5" rx="0.7" fill={c}/>
+          <rect x="14.4" y="0" width="3.2" height="12" rx="0.7" fill={c}/>
+        </svg>
+        <svg width="17" height="12" viewBox="0 0 17 12">
+          <path d="M8.5 3.2C10.8 3.2 12.9 4.1 14.4 5.6L15.5 4.5C13.7 2.7 11.2 1.5 8.5 1.5C5.8 1.5 3.3 2.7 1.5 4.5L2.6 5.6C4.1 4.1 6.2 3.2 8.5 3.2Z" fill={c}/>
+          <path d="M8.5 6.8C9.9 6.8 11.1 7.3 12 8.2L13.1 7.1C11.8 5.9 10.2 5.1 8.5 5.1C6.8 5.1 5.2 5.9 3.9 7.1L5 8.2C5.9 7.3 7.1 6.8 8.5 6.8Z" fill={c}/>
+          <circle cx="8.5" cy="10.5" r="1.5" fill={c}/>
+        </svg>
+        <svg width="27" height="13" viewBox="0 0 27 13">
+          <rect x="0.5" y="0.5" width="23" height="12" rx="3.5" stroke={c} strokeOpacity="0.35" fill="none"/>
+          <rect x="2" y="2" width="20" height="9" rx="2" fill={c}/>
+          <path d="M25 4.5V8.5C25.8 8.2 26.5 7.2 26.5 6.5C26.5 5.8 25.8 4.8 25 4.5Z" fill={c} fillOpacity="0.4"/>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+function IOSDevice({ children, width = 402, height = 874, dark = false }) {
+  return (
+    <div style={{
+      width, height, borderRadius: 48, overflow: 'hidden',
+      position: 'relative', background: dark ? '#000' : '#F2F2F7',
+      boxShadow: '0 40px 80px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.12)',
+      fontFamily: '-apple-system, system-ui, sans-serif',
+      WebkitFontSmoothing: 'antialiased',
+    }}>
+      <div style={{ position: 'absolute', top: 11, left: '50%', transform: 'translateX(-50%)', width: 126, height: 37, borderRadius: 24, background: '#000', zIndex: 50 }} />
+      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10 }}>
+        <IOSStatusBar dark={dark} />
+      </div>
+      <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ flex: 1, overflow: 'auto' }}>{children}</div>
+      </div>
+      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 60, height: 34, display: 'flex', justifyContent: 'center', alignItems: 'flex-end', paddingBottom: 8, pointerEvents: 'none' }}>
+        <div style={{ width: 139, height: 5, borderRadius: 100, background: dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.25)' }} />
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────── Tweaks ───────────────────
+function useTweaks(defaults) {
+  const [values, setValues] = useState(defaults);
+  const setTweak = useCallback((keyOrEdits, val) => {
+    const edits = typeof keyOrEdits === 'object' && keyOrEdits !== null
+      ? keyOrEdits : { [keyOrEdits]: val };
+    setValues((prev) => ({ ...prev, ...edits }));
+  }, []);
+  return [values, setTweak];
+}
+
+function TweakSection({ label }) {
+  return <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '.06em', textTransform: 'uppercase', color: 'rgba(41,38,27,.45)', paddingTop: 10 }}>{label}</div>;
+}
+
+function TweakRow({ label, value, children, inline = false }) {
+  return (
+    <div className={inline ? 'twk-row twk-row-h' : 'twk-row'}>
+      <div className="twk-lbl"><span>{label}</span>{value != null && <span className="twk-val">{value}</span>}</div>
+      {children}
+    </div>
+  );
+}
+
+function TweakSlider({ label, value, min = 0, max = 100, step = 1, unit = '', onChange }) {
+  return (
+    <TweakRow label={label} value={`${value}${unit}`}>
+      <input type="range" className="twk-slider" min={min} max={max} step={step} value={value}
+             onChange={(e) => onChange(Number(e.target.value))} />
+    </TweakRow>
+  );
+}
+
+function TweakToggle({ label, value, onChange }) {
+  return (
+    <div className="twk-row twk-row-h">
+      <div className="twk-lbl"><span>{label}</span></div>
+      <button type="button" className="twk-toggle" data-on={value ? '1' : '0'}
+              role="switch" aria-checked={!!value}
+              onClick={() => onChange(!value)}><i /></button>
+    </div>
+  );
+}
+
+function TweakRadio({ label, value, options, onChange }) {
+  const trackRef = useRef(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const idx = Math.max(0, options.indexOf(value));
+  const n = options.length;
+
+  const segAt = (clientX) => {
+    const r = trackRef.current.getBoundingClientRect();
+    const i = Math.floor(((clientX - r.left - 2) / (r.width - 4)) * n);
+    return options[Math.max(0, Math.min(n - 1, i))];
+  };
+
+  const onPointerDown = (e) => {
+    const v0 = segAt(e.clientX);
+    if (v0 !== valueRef.current) onChange(v0);
+    const move = (ev) => { if (!trackRef.current) return; const v = segAt(ev.clientX); if (v !== valueRef.current) onChange(v); };
+    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  return (
+    <TweakRow label={label}>
+      <div ref={trackRef} role="radiogroup" onPointerDown={onPointerDown} className="twk-seg">
+        <div className="twk-seg-thumb" style={{ left: `calc(2px + ${idx} * (100% - 4px) / ${n})`, width: `calc((100% - 4px) / ${n})` }} />
+        {options.map((o) => <button key={o} type="button" role="radio" aria-checked={o === value}>{o}</button>)}
+      </div>
+    </TweakRow>
+  );
+}
+
+function TweakColor({ label, value, options, onChange }) {
+  const key = (o) => String(JSON.stringify(o)).toLowerCase();
+  const cur = key(value);
+  return (
+    <TweakRow label={label}>
+      <div className="twk-chips" role="radiogroup">
+        {options.map((o, i) => {
+          const colors = Array.isArray(o) ? o : [o];
+          const [hero, ...rest] = colors;
+          const on = key(o) === cur;
+          return (
+            <button key={i} type="button" className="twk-chip" role="radio" aria-checked={on} data-on={on ? '1' : '0'}
+                    style={{ background: hero }} onClick={() => onChange(o)}>
+              {rest.length > 0 && <span>{rest.slice(0,4).map((c, j) => <i key={j} style={{ background: c }} />)}</span>}
+              {on && <svg viewBox="0 0 14 14" aria-hidden="true" style={{ position: 'absolute', top: 6, left: 6, width: 13, height: 13, filter: 'drop-shadow(0 1px 1px rgba(0,0,0,.3))' }}><path d="M3 7.2 5.8 10 11 4.2" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" stroke="#fff" /></svg>}
+            </button>
+          );
+        })}
+      </div>
+    </TweakRow>
+  );
+}
+
+function TweaksPanel({ title = 'Tweaks', children, open, onClose }) {
+  const dragRef = useRef(null);
+  const offsetRef = useRef({ x: 16, y: 16 });
+  const PAD = 16;
+
+  const clamp = useCallback(() => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    offsetRef.current = {
+      x: Math.min(Math.max(PAD, window.innerWidth - w - PAD), Math.max(PAD, offsetRef.current.x)),
+      y: Math.min(Math.max(PAD, window.innerHeight - h - PAD), Math.max(PAD, offsetRef.current.y)),
+    };
+    panel.style.right = offsetRef.current.x + 'px';
+    panel.style.bottom = offsetRef.current.y + 'px';
+  }, []);
+
+  useEffect(() => { if (open) clamp(); }, [open, clamp]);
+
+  const onDragStart = (e) => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const r = panel.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY;
+    const startRight = window.innerWidth - r.right, startBottom = window.innerHeight - r.bottom;
+    const move = (ev) => { offsetRef.current = { x: startRight - (ev.clientX - sx), y: startBottom - (ev.clientY - sy) }; clamp(); };
+    const up = () => { window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up); };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+
+  if (!open) return null;
+  return (
+    <div ref={dragRef} className="twk-panel" style={{ right: offsetRef.current.x, bottom: offsetRef.current.y }}>
+      <div className="twk-hd" onMouseDown={onDragStart}>
+        <b>{title}</b>
+        <button className="twk-x" onClick={onClose}>✕</button>
+      </div>
+      <div className="twk-body">{children}</div>
+    </div>
+  );
+}
+
+// ─────────────────── Data & Icons ───────────────────
+const ROWS = [
+  { id: 14, risk: 'high', note: 'Botrytis suspected', meta: 'Re-flagged · Day 0' },
+  { id: 9,  risk: 'high', note: 'Aphid cluster forming', meta: 'Day 1' },
+  { id: 22, risk: 'med',  note: 'Re-check', meta: 'Day 3' },
+  { id: 5,  risk: 'med',  note: 'Humidity spike overnight', meta: 'Watch' },
+  { id: 31, risk: 'low',  note: 'First visit', meta: 'New' },
+  { id: 12, risk: 'low',  note: 'Clear last 3 walks', meta: 'Stable' },
+  { id: 18, risk: 'low',  note: 'First visit', meta: 'New' },
+];
+
+const RISK_LABEL = { high: 'High risk', med: 'Medium', low: 'Low risk' };
+
+const SCANS = [
+  'Solanum lycopersicum · <i>healthy</i>',
+  'Leaf node 12 · <i>clear</i>',
+  'Canopy density · <i>nominal</i>',
+];
+
+const PlayIcon = () => <svg width="17" height="19" viewBox="0 0 17 19" fill="currentColor"><path d="M2 2.2c0-1 1.1-1.6 1.9-1L15.4 8.3c.8.5.8 1.7 0 2.2L3.9 17.8c-.8.5-1.9 0-1.9-1V2.2Z"/></svg>;
+const ChevR = ({ s = 9 }) => <svg width={s} height={s * 1.6} viewBox="0 0 9 15" fill="none"><path d="M1.5 1.5 7 7.5l-5.5 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const ChevL = () => <svg width="13" height="20" viewBox="0 0 13 20" fill="none"><path d="M9.5 2 2 10l7.5 8" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const ArrowAction = () => <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2 4v4a3 3 0 0 0 3 3h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M10.5 7.5 14 11l-3.5 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const FlagIcon = () => <svg width="15" height="16" viewBox="0 0 15 16" fill="none"><path d="M2 15V1.5M2 2.5h9.5l-2 3.2 2 3.3H2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const CheckIcon = () => <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2.5 8 6 11.5 12.5 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const SettingsIcon = () => <svg width="18" height="18" viewBox="0 0 18 18" fill="none"><circle cx="9" cy="9" r="2.5" stroke="currentColor" strokeWidth="1.8"/><path d="M9 1v2M9 15v2M1 9h2M15 9h2M3.1 3.1l1.4 1.4M13.5 13.5l1.4 1.4M3.1 14.9l1.4-1.4M13.5 4.5l1.4-1.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>;
+
+// ─────────────────── Screens ───────────────────
+function AssignmentScreen({ selected, onSelect, onStart, riskStyle = 'bar' }) {
+  const counts = ROWS.reduce((a, r) => (a[r.risk]++, a), { high: 0, med: 0, low: 0 });
+  return (
+    <div className="screen" data-screen-label="Assignment">
+      <div className="asn">
+        <div className="asn-head">
+          <div className="asn-kicker">Morning shift · {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div>
+          <h1 className="asn-title">Today's <b>walk</b></h1>
+          <div className="asn-tally">
+            <div><span className="dot high"></span><span className="n">{counts.high}</span> high</div>
+            <div><span className="dot med"></span><span className="n">{counts.med}</span> watch</div>
+            <div><span className="dot low"></span><span className="n">{counts.low}</span> routine</div>
+          </div>
+        </div>
+
+        <div className="asn-list">
+          {ROWS.map((r) => (
+            <div key={r.id} className={'row-item' + (selected === r.id ? ' sel' : '')} onClick={() => onSelect(r.id)}>
+              {riskStyle === 'dot'
+                ? <div className={'row-dot ' + r.risk}></div>
+                : <div className={'row-bar ' + r.risk}></div>}
+              <div className="row-id">
+                <div className="k">Row</div>
+                <div className="v">{r.id}</div>
+              </div>
+              <div className="row-note">
+                <div className="t">{r.note}</div>
+                <div className="m">{r.meta}</div>
+              </div>
+              <div className="row-chev"><ChevR /></div>
+            </div>
+          ))}
+        </div>
+
+        <div className="asn-foot">
+          <button className="start-btn" onClick={onStart}>
+            <PlayIcon /> Start walk · Row {selected}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WalkScreen({ rowId, progress, species, onExit, onScanTap, scanAnim = true }) {
+  const meter = (progress / 100 * 9.6).toFixed(1);
+  const plant = Math.max(1, Math.round(progress / 100 * 46));
+  const vref = useRef(null);
+  useEffect(() => {
+    const v = vref.current;
+    if (!v) return;
+    const go = () => { v.play().catch(() => {}); };
+    go();
+    v.addEventListener('loadeddata', go);
+    return () => v.removeEventListener('loadeddata', go);
+  }, []);
+  return (
+    <div className="walk" data-screen-label="Live walk">
+      <div className="cam-base"></div>
+      <video key={rowId === 22 ? 'tomato' : 'drone'} ref={vref} className="cam-video"
+             src={rowId === 22 ? "video_scanning_tomota_rows.mp4" : "drone_shot_moving_in_row.mp4"}
+             autoPlay loop muted playsInline preload="auto"></video>
+      <div className="cam-grade"></div>
+
+      <div className="walk-ui">
+        <div className="walk-top">
+          <div className="walk-exit" onClick={onExit}><ChevL /></div>
+          <div className="walk-prog">
+            <div className="walk-prog-meta">
+              <span className="k">Row progress</span>
+              <span className="p">{Math.round(progress)}%</span>
+            </div>
+            <div className="walk-prog-track">
+              <div className="walk-prog-fill" style={{ width: progress + '%' }}></div>
+            </div>
+          </div>
+        </div>
+
+        <div className={'scan' + (scanAnim ? ' armed' : '')} onClick={onScanTap}>
+          <div className="scan-c tl"></div>
+          <div className="scan-c tr"></div>
+          <div className="scan-c bl"></div>
+          <div className="scan-c br"></div>
+          <div className="scan-line"></div>
+        </div>
+
+        <div className={'species' + (species.show ? ' show' : '')}>
+          <span className="sd"></span>
+          <span className="st" dangerouslySetInnerHTML={{ __html: species.text }}></span>
+        </div>
+
+        <div className="walk-bottom">
+          <div className="walk-loc">
+            <div className="k">Scanning</div>
+            <div className="r">Row {rowId}</div>
+            <div className="d tnum">{meter} m · plant {plant}</div>
+          </div>
+          <div className="walk-pace">
+            <div className="k">Pace</div>
+            <div className="s">Steady</div>
+            <div className="pace-bars"><span></span><span></span><span></span><span></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PestSheet({ open, data, onLog, onFlag, dismiss = 6 }) {
+  return (
+    <React.Fragment>
+      <div className={'scrim' + (open ? ' open' : '')}></div>
+      <div className={'sheet' + (open ? ' open' : '')}
+           style={{ '--dismiss-dur': dismiss + 's' }}
+           data-screen-label="Pest flagged">
+        <div className="sheet-count"></div>
+        <div className="sheet-grab"></div>
+
+        <div className="sheet-head">
+          <div className="k"><span className="blip"></span>Pest flagged</div>
+          <div className={'pill ' + data.risk}>{RISK_LABEL[data.risk]}</div>
+        </div>
+
+        <div className="sheet-name">{data.name}</div>
+        <div className="sheet-common">{data.common}</div>
+
+        <div className="sheet-grid">
+          <div className="cell">
+            <div className="k">Confidence</div>
+            <div className="conf"><span className="big tnum">{data.confidence}</span><span className="pct">%</span></div>
+            <div className="conf-track"><div className="conf-fill" style={{ width: data.confidence + '%' }}></div></div>
+          </div>
+          <div className="cell">
+            <div className="k">Location</div>
+            <div className="loc tnum">Row {data.row}<small>{data.meter} m · plant {data.plant}</small></div>
+          </div>
+        </div>
+
+        <div className="sheet-action">
+          <ArrowAction />
+          <span>{data.action}</span>
+        </div>
+
+        <div className="sheet-btns">
+          <button className="btn btn-secondary" onClick={onLog}><CheckIcon /> Log &amp; continue</button>
+          <button className="btn btn-primary" onClick={onFlag}><FlagIcon /> Flag for farmer</button>
+        </div>
+      </div>
+    </React.Fragment>
+  );
+}
+
+// ─────────────────── App ───────────────────
+const TWEAK_DEFAULTS = {
+  accent: '#4ADE80',
+  bg: ['#080D09', '#0A0F0B', '#0B120D'],
+  riskStyle: 'bar',
+  scanAnim: true,
+  dismiss: 8,
+};
+
+function makePest(rowId, progress) {
+  const meter = (progress / 100 * 9.6).toFixed(1);
+  const plant = Math.max(1, Math.round(progress / 100 * 46));
+  return {
+    name: 'Botrytis cinerea',
+    common: 'Gray mould · fungal pathogen',
+    confidence: 94,
+    risk: 'high',
+    row: rowId, meter, plant,
+    action: 'Isolate this plant and drop bay humidity below 80% before the next misting cycle.',
+  };
+}
+
+function App() {
+  const [tw, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const [tweaksOpen, setTweaksOpen] = useState(false);
+
+  useEffect(() => {
+    const r = document.documentElement;
+    r.style.setProperty('--green', tw.accent);
+    const [bg, cam, surf] = tw.bg;
+    r.style.setProperty('--bg', bg);
+    r.style.setProperty('--bg-cam', cam);
+    r.style.setProperty('--surface', surf);
+  }, [tw.accent, tw.bg]);
+
+  const [screen, setScreen] = useState('assignment');
+  const [selected, setSelected] = useState(ROWS[0].id);
+  const [progress, setProgress] = useState(8);
+  const [species, setSpecies] = useState({ text: '', show: false });
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [pest, setPest] = useState(makePest(ROWS[0].id, 8));
+  const [toast, setToast] = useState({ text: '', show: false });
+
+  const timers = useRef([]);
+  const progressRef = useRef(8);
+  const sheetRef = useRef(false);
+  const speciesHide = useRef(null);
+  const toastHide = useRef(null);
+
+  const clearTimers = () => { timers.current.forEach(clearTimeout); timers.current = []; };
+  const after = (ms, fn) => { const t = setTimeout(fn, ms); timers.current.push(t); return t; };
+
+  const showSpecies = useCallback((text, hold = 2000) => {
+    if (sheetRef.current) return;
+    clearTimeout(speciesHide.current);
+    setSpecies({ text, show: true });
+    speciesHide.current = setTimeout(() => setSpecies((s) => ({ ...s, show: false })), hold);
+  }, []);
+
+  const firePest = useCallback(() => {
+    if (sheetRef.current) return;
+    sheetRef.current = true;
+    clearTimeout(speciesHide.current);
+    setSpecies({ text: 'Botrytis cinerea · <i>flagged</i>', show: true });
+    setPest(makePest(selected, progressRef.current));
+    setSheetOpen(true);
+  }, [selected]);
+
+  const closeSheet = useCallback(() => {
+    sheetRef.current = false;
+    setSheetOpen(false);
+    setSpecies((s) => ({ ...s, show: false }));
+    after(1400, () => showSpecies(SCANS[1], 2200));
+  }, [showSpecies]);
+
+  const flashToast = (text) => {
+    clearTimeout(toastHide.current);
+    setToast({ text, show: true });
+    toastHide.current = setTimeout(() => setToast((t) => ({ ...t, show: false })), 2000);
+  };
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const id = setTimeout(() => closeSheet(), tw.dismiss * 1000);
+    return () => clearTimeout(id);
+  }, [sheetOpen, closeSheet, tw.dismiss]);
+
+  useEffect(() => {
+    if (screen !== 'walk') return;
+    progressRef.current = 12; setProgress(12);
+    sheetRef.current = false; setSheetOpen(false);
+
+    const prog = setInterval(() => {
+      progressRef.current = Math.min(100, progressRef.current + 1);
+      setProgress(progressRef.current);
+      if (progressRef.current >= 100) clearInterval(prog);
+    }, 360);
+
+    const pestDelay = selected === 22 ? (34 - 12) * 360 : (33 - 12) * 360;
+    after(1000, () => showSpecies(SCANS[0], 2200));
+    after(pestDelay - 3000, () => showSpecies(SCANS[2], 2000));
+    after(pestDelay, () => firePest());
+
+    return () => { clearInterval(prog); clearTimers(); clearTimeout(speciesHide.current); };
+  }, [screen, selected, showSpecies, firePest]);
+
+  const startWalk = () => { setPest(makePest(selected, 12)); setScreen('walk'); };
+  const exitWalk = () => {
+    clearTimers();
+    sheetRef.current = false;
+    setSheetOpen(false);
+    setSpecies({ text: '', show: false });
+    setScreen('assignment');
+  };
+
+  const onLog = () => { closeSheet(); flashToast('Logged — resuming walk'); };
+  const onFlag = () => {
+    try {
+      const flags = JSON.parse(localStorage.getItem('virgil_flags') || '[]');
+      flags.unshift({
+        id: Date.now(),
+        name: pest.name,
+        row: pest.row,
+        meter: pest.meter,
+        plant: pest.plant,
+        confidence: pest.confidence,
+        risk: pest.risk,
+        time: new Date().toISOString(),
+      });
+      localStorage.setItem('virgil_flags', JSON.stringify(flags.slice(0, 50)));
+    } catch (_) {}
+    closeSheet();
+    flashToast('Flagged · farmer notified');
+  };
+
+  return (
+    <React.Fragment>
+      <IOSDevice dark>
+        {screen === 'assignment' && (
+          <AssignmentScreen selected={selected} onSelect={setSelected} onStart={startWalk} riskStyle={tw.riskStyle} />
+        )}
+        {screen === 'walk' && (
+          <React.Fragment>
+            <WalkScreen rowId={selected} progress={progress} species={species}
+                        onExit={exitWalk} onScanTap={firePest} scanAnim={tw.scanAnim} />
+            <PestSheet open={sheetOpen} data={pest} onLog={onLog} onFlag={onFlag} dismiss={tw.dismiss} />
+            <div className={'toast' + (toast.show ? ' show' : '')}>
+              <span className="sd"></span>{toast.text}
+            </div>
+          </React.Fragment>
+        )}
+      </IOSDevice>
+
+      {/* Tweaks toggle */}
+      <button
+        onClick={() => setTweaksOpen(o => !o)}
+        style={{
+          position: 'fixed', bottom: 20, left: '50%', transform: 'translateX(-50%)',
+          background: 'rgba(250,249,247,.14)', border: '1px solid rgba(255,255,255,.18)',
+          backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
+          color: 'rgba(255,255,255,.65)', borderRadius: 999,
+          padding: '8px 18px', fontSize: 12, fontWeight: 600, letterSpacing: '.04em',
+          cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7,
+          transition: 'background .15s',
+          zIndex: 100,
+        }}>
+        <SettingsIcon /> Tweaks
+      </button>
+
+      <TweaksPanel title="Virgil Tweaks" open={tweaksOpen} onClose={() => setTweaksOpen(false)}>
+        <TweakSection label="Appearance" />
+        <TweakColor label="Accent" value={tw.accent}
+          options={['#4ADE80', '#34D399', '#A3E635', '#22D3EE']}
+          onChange={(v) => setTweak('accent', v)} />
+        <TweakColor label="Background" value={tw.bg}
+          options={[
+            ['#080D09', '#0A0F0B', '#0B120D'],
+            ['#000000', '#060606', '#0C0C0C'],
+            ['#0A0E14', '#0C1018', '#10151E'],
+          ]}
+          onChange={(v) => setTweak('bg', v)} />
+        <TweakSection label="Assignment list" />
+        <TweakRadio label="Risk marker" value={tw.riskStyle}
+          options={['bar', 'dot']}
+          onChange={(v) => setTweak('riskStyle', v)} />
+        <TweakSection label="Live walk" />
+        <TweakToggle label="Scan animation" value={tw.scanAnim}
+          onChange={(v) => setTweak('scanAnim', v)} />
+        <TweakSection label="Pest sheet" />
+        <TweakSlider label="Auto-dismiss" value={tw.dismiss} min={3} max={12} step={1} unit="s"
+          onChange={(v) => setTweak('dismiss', v)} />
+      </TweaksPanel>
+    </React.Fragment>
+  );
+}
+
+function Stage() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const W = 402, H = 874, PAD = 24;
+    const fit = () => {
+      if (!ref.current) return;
+      const s = Math.min((window.innerWidth - PAD) / W, (window.innerHeight - PAD) / H, 1);
+      ref.current.style.transform = `scale(${s})`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+  return (
+    <div className="vigil-stage">
+      <div className="vigil-scaler" ref={ref}>
+        <App />
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<Stage />);
+</script>
+</body>
+</html>
