@@ -69,7 +69,6 @@ export function TasksTab() {
   // ── List ─────────────────────────────────────────────────────
   if (screen.name === 'list') {
     return (
-      {/* overflow:hidden on screen; only the card list scrolls — chips never get covered */}
       <div className="screen fade-enter" style={{ background: 'var(--canvas-soft)', overflow: 'hidden' }}>
         <div className="screen-head" style={{ flex: '0 0 auto' }}>
           <div style={{ padding: '8px 20px 0' }}>
