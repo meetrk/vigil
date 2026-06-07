@@ -7,8 +7,10 @@ export async function GET(req: NextRequest) {
     const url = new URL(req.url)
     const tag_code = url.searchParams.get('tag_code')
 
+    // If no tag_code provided, return all zones (used by dashboard)
     if (!tag_code) {
-      return NextResponse.json({ error: 'Missing ?tag_code= param' }, { status: 400 })
+      const allZones = await db.select().from(zones)
+      return NextResponse.json(allZones)
     }
 
     const [zone] = await db

@@ -1,44 +1,27 @@
-export default function FloorPlanPage() {
-  return (
-    <div>
-      <div className="page-head">
-        <div>
-          <div className="page-title">Floor Plan</div>
-          <div className="page-sub">Greenhouse A · 12 zones</div>
-        </div>
-        <button className="btn btn-secondary">Upload New Plan</button>
-      </div>
+import { FloorPlanClient } from './FloorPlanClient'
+import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@vigil/types'
 
-      <div className="card map-wrap" style={{ height: 520, position: 'relative' }}>
-        <div className="map-grid-bg" />
-        {/* Zone grid placeholder — 12 rows in 3 columns */}
-        {Array.from({ length: 12 }, (_, i) => {
-          const col = i % 3
-          const row = Math.floor(i / 3)
-          const x = 5 + col * 33
-          const y = 5 + row * 22
-          return (
-            <div
-              key={i}
-              className="map-zone"
-              style={{
-                left: `${x}%`,
-                top: `${y}%`,
-                width: '30%',
-                height: '16%',
-                background: 'rgba(159,232,112,0.08)',
-              }}
-            >
-              <span className="zlabel">Row {i + 1}</span>
-            </div>
-          )
-        })}
-        <div className="map-legend">
-          <div className="lg"><span className="sw" style={{ background: 'var(--map-red)' }} />High</div>
-          <div className="lg"><span className="sw" style={{ background: 'var(--map-amber)' }} />Medium</div>
-          <div className="lg"><span className="sw" style={{ background: 'var(--map-clear)' }} />Clear</div>
-        </div>
-      </div>
-    </div>
+async function fetchAll() {
+  const base = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
+  const [zonesRes, detectionsRes, tasksRes] = await Promise.all([
+    fetch(`${base}/api/zones`, { cache: 'no-store' }),
+    fetch(`${base}/api/detections`, { cache: 'no-store' }),
+    fetch(`${base}/api/tasks`, { cache: 'no-store' }),
+  ])
+  const zones: Zone[] = zonesRes.ok ? await zonesRes.json() : []
+  const detections: Detection[] = detectionsRes.ok ? await detectionsRes.json() : []
+  const tasks: TreatmentTask[] = tasksRes.ok ? await tasksRes.json() : []
+  return { zones, detections, tasks, logs: [] as TreatmentLog[] }
+}
+
+export default async function FloorPlanPage() {
+  const { zones, detections, tasks, logs } = await fetchAll()
+  return (
+    <FloorPlanClient
+      zones={zones}
+      detections={detections}
+      tasks={tasks}
+      logs={logs}
+    />
   )
 }
