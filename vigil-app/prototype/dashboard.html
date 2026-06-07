@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Virgil — Manager Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  darkMode: "class",
+  theme: {
+    extend: {
+      colors: {
+        "primary": "#004c22", "on-primary": "#ffffff", "primary-container": "#166534",
+        "on-primary-container": "#93e0a2", "primary-fixed": "#a6f4b5", "primary-fixed-dim": "#8bd79b",
+        "on-primary-fixed": "#00210b", "inverse-primary": "#8bd79b",
+        "secondary": "#855300", "on-secondary": "#ffffff", "secondary-container": "#fea619",
+        "on-secondary-container": "#684000",
+        "tertiary": "#870011", "on-tertiary": "#ffffff", "tertiary-container": "#b0111e",
+        "on-tertiary-container": "#ffbfba",
+        "error": "#ba1a1a", "on-error": "#ffffff", "error-container": "#ffdad6", "on-error-container": "#93000a",
+        "surface": "#f8f9ff", "on-surface": "#0b1c30", "on-surface-variant": "#404940",
+        "surface-container-lowest": "#ffffff", "surface-container-low": "#eff4ff",
+        "surface-container": "#e5eeff", "surface-container-high": "#dce9ff",
+        "surface-container-highest": "#d3e4fe", "surface-variant": "#d3e4fe",
+        "outline": "#707a6f", "outline-variant": "#bfc9bd",
+        "background": "#f8f9ff", "on-background": "#0b1c30",
+        "inverse-surface": "#213145", "inverse-on-surface": "#eaf1ff",
+      },
+      fontFamily: {
+        "display": ["Playfair Display"], "body": ["Inter"],
+      },
+    }
+  }
+}
+</script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+  .material-symbols-outlined.fill { font-variation-settings: 'FILL' 1; }
+
+  /* Screen visibility */
+  .screen { display: none; }
+  .screen.active { display: flex; flex-direction: column; flex: 1; overflow-x: hidden; }
+
+  /* Sidebar nav active */
+  .nav-item {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.6rem 1rem; border-radius: 0.5rem;
+    color: #ffffff !important;
+    font-size: 0.875rem; font-weight: 500;
+    cursor: pointer; transition: background 150ms;
+    border: 1px solid transparent;
+  }
+  .nav-item span { color: #ffffff !important; }
+  .nav-item:hover { background: rgba(255,255,255,0.1); }
+  .nav-item.active {
+    background: rgba(255,255,255,0.15);
+    font-weight: 600;
+    border-color: rgba(255,255,255,0.22);
+  }
+
+  /* Card hover lift */
+  .card { box-shadow: 0 4px 20px rgba(22,101,52,.04); transition: box-shadow .2s, transform .2s; }
+  .card:hover { box-shadow: 0 8px 30px rgba(22,101,52,.1); transform: translateY(-1px); }
+
+  /* Slim scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #eff4ff; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb { background: #bfc9bd; border-radius: 3px; }
+
+  /* Status badges */
+  .badge-active   { background: rgba(254,166,25,.15); color: #855300; }
+  .badge-done     { background: rgba(0,76,34,.12);    color: #004c22; }
+  .badge-pending  { background: rgba(135,0,17,.12);   color: #870011; }
+  .badge-monitor  { background: rgba(64,73,64,.1);    color: #404940; }
+
+  /* Pace animation for overview */
+  @keyframes pulse-dot { 0%,100%{opacity:1}50%{opacity:.3} }
+  .live-dot { animation: pulse-dot 1.4s ease-in-out infinite; }
+
+  /* Custom slider */
+  input[type=range] { -webkit-appearance:none; height:4px; background:#d3e4fe; border-radius:2px; outline:none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:#166534; cursor:pointer; }
+
+  /* Shader canvas wrapper */
+  #shader-wrap { position:relative; flex:1; background:#F5F5F5; overflow:hidden; min-height:480px; }
+  #shader-canvas { display:block; width:100%; height:100%; }
+
+  /* Efficacy bar fill animation */
+  @keyframes fillBar { from{width:0} to{width:var(--w)} }
+  .eff-bar { animation: fillBar .8s cubic-bezier(.22,1,.36,1) forwards; }
+
+  /* Toast */
+  #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(16px);
+    background:#004c22; color:#fff; padding:10px 20px; border-radius:999px; font-size:13px;
+    font-weight:600; pointer-events:none; opacity:0; transition:opacity .25s, transform .25s; z-index:999; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body class="bg-[#FDFBF7] text-[#0b1c30] min-h-screen flex font-body" style="font-family:'Inter',system-ui,sans-serif;">
+
+<!-- ── Sidebar ───────────────────────────────────────────── -->
+<nav class="hidden md:flex flex-col h-full fixed left-0 top-0 w-[280px] bg-[#004c22] z-50 shadow-sm" style="font-family:'Inter',system-ui,sans-serif;">
+  <div class="px-6 pt-7 pb-5">
+    <h1 class="text-white font-bold text-2xl" style="font-family:'Playfair Display',serif;">Verdant Oasis</h1>
+    <p class="text-[#a6f4b5] text-xs uppercase tracking-widest mt-1 opacity-75">Greenhouse Management</p>
+  </div>
+
+  <div class="px-3 mb-5">
+    <button onclick="showToast('Opening new zone form…')" class="w-full bg-[#166534] text-white hover:bg-[#1a7a3e] transition-colors rounded-lg py-3 px-4 flex items-center justify-center gap-2 text-sm font-bold shadow">
+      <span class="material-symbols-outlined text-[18px]">add</span> Add New Zone
+    </button>
+  </div>
+
+  <div class="flex-1 overflow-y-auto px-3 space-y-1 pb-4">
+    <div class="nav-item active" data-screen="overview" onclick="navigate('overview', this)">
+      <span class="material-symbols-outlined fill">dashboard</span>
+      <span class="text-sm font-semibold">Overview</span>
+    </div>
+    <div class="nav-item" data-screen="spread" onclick="navigate('spread', this)">
+      <span class="material-symbols-outlined">analytics</span>
+      <span class="text-sm">Disease Spread</span>
+    </div>
+    <div class="nav-item" data-screen="history" onclick="navigate('history', this)">
+      <span class="material-symbols-outlined">history</span>
+      <span class="text-sm">Action History</span>
+    </div>
+    <div class="nav-item" data-screen="campaigns" onclick="navigate('campaigns', this)">
+      <span class="material-symbols-outlined">science</span>
+      <span class="text-sm">Pesticide Campaigns</span>
+    </div>
+
+    <div class="nav-item" onclick="navigate('row42', document.querySelector('[data-screen=row42]') ?? this)">
+      <span class="material-symbols-outlined">pest_control</span>
+      <span class="text-sm">Zone Monitoring</span>
+    </div>
+  </div>
+
+  <div class="px-3 pb-6 border-t border-white/10 pt-4 space-y-1">
+    <div class="nav-item" onclick="showToast('Settings coming soon')">
+      <span class="material-symbols-outlined">settings</span>
+      <span class="text-sm">Settings</span>
+    </div>
+    <div class="nav-item" onclick="showToast('Help & support')">
+      <span class="material-symbols-outlined">help</span>
+      <span class="text-sm">Support</span>
+    </div>
+  </div>
+</nav>
+
+<!-- ── Main canvas ───────────────────────────────────────── -->
+<div class="flex-1 flex flex-col min-h-screen md:ml-[280px]">
+
+  <!-- Top bar -->
+  <header class="flex justify-between items-center px-8 py-3 bg-white sticky top-0 z-40 border-b border-[#e5eeff]">
+    <h2 id="page-title" class="text-2xl font-semibold text-[#004c22]" style="font-family:'Playfair Display',serif;">Overview</h2>
+    <div class="flex items-center gap-4">
+      <!-- Live alert indicator (shows when worker flags something) -->
+      <div id="live-alert-badge" class="hidden items-center gap-2 bg-[#ffdad6] text-[#93000a] px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer" onclick="navigate('history', document.querySelector('[data-screen=history]'))">
+        <span class="live-dot w-2 h-2 rounded-full bg-[#ba1a1a] inline-block"></span>
+        <span id="live-alert-text">1 new flag</span>
+      </div>
+      <div class="relative hidden sm:block">
+        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#bfc9bd] text-[18px]">search</span>
+        <input class="bg-[#f9f7f2] border border-[#bfc9bd] rounded-lg pl-9 pr-4 py-2 text-sm focus:outline-none focus:border-[#004c22] transition-all w-56 placeholder-[#707a6f]/60" placeholder="Search zones, pests…" type="text">
+      </div>
+      <button class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#eff4ff] text-[#404940] transition-colors">
+        <span class="material-symbols-outlined text-[22px]">notifications</span>
+      </button>
+      <button class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-[#eff4ff] text-[#404940] transition-colors">
+        <span class="material-symbols-outlined text-[22px]">account_circle</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ════════════ SCREEN: OVERVIEW ════════════ -->
+  <section id="screen-overview" class="screen active p-8">
+    <!-- Stats row -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+      <!-- Stat 1 -->
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff]">
+        <div class="flex justify-between items-start mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wide text-[#404940]">Total Interventions</span>
+          <div class="w-8 h-8 rounded-full bg-[#a6f4b5]/30 flex items-center justify-center text-[#004c22]">
+            <span class="material-symbols-outlined text-[16px]">history</span>
+          </div>
+        </div>
+        <div class="text-3xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">142</div>
+        <div class="text-xs text-[#004c22] flex items-center gap-1 mt-1 font-medium">
+          <span class="material-symbols-outlined text-[14px]">arrow_upward</span> 12% this month
+        </div>
+      </div>
+      <!-- Stat 2 -->
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff]">
+        <div class="flex justify-between items-start mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wide text-[#404940]">Active Hotspots</span>
+          <div class="w-8 h-8 rounded-full bg-[#ffdad6]/40 flex items-center justify-center text-[#ba1a1a]">
+            <span class="material-symbols-outlined text-[16px]">warning</span>
+          </div>
+        </div>
+        <div class="text-3xl font-bold text-[#ba1a1a]" style="font-family:'Playfair Display',serif;">12</div>
+        <div class="text-xs text-[#ba1a1a] flex items-center gap-1 mt-1 font-medium">
+          <span class="material-symbols-outlined text-[14px]">trending_up</span> +3 since yesterday
+        </div>
+      </div>
+      <!-- Stat 3 -->
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff]">
+        <div class="flex justify-between items-start mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wide text-[#404940]">Active Campaigns</span>
+          <div class="w-8 h-8 rounded-full bg-[#ffddb8]/30 flex items-center justify-center text-[#855300]">
+            <span class="material-symbols-outlined text-[16px]">science</span>
+          </div>
+        </div>
+        <div class="text-3xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">4</div>
+        <div class="text-xs text-[#707a6f] mt-1 font-medium">2 pending review</div>
+      </div>
+      <!-- Stat 4 -->
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff]">
+        <div class="flex justify-between items-start mb-3">
+          <span class="text-xs font-semibold uppercase tracking-wide text-[#404940]">Rows Scouted Today</span>
+          <div class="w-8 h-8 rounded-full bg-[#e5eeff] flex items-center justify-center text-[#004c22]">
+            <span class="material-symbols-outlined text-[16px]">directions_walk</span>
+          </div>
+        </div>
+        <div class="text-3xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">84<span class="text-base text-[#707a6f] font-normal">/100</span></div>
+        <div class="text-xs text-[#004c22] flex items-center gap-1 mt-1 font-medium">
+          <span class="material-symbols-outlined text-[14px]">check_circle</span> 84% coverage
+        </div>
+      </div>
+    </div>
+
+    <!-- Bento grid -->
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <!-- Risk heatmap summary -->
+      <div class="xl:col-span-2 card bg-white rounded-xl border border-[#e5eeff] overflow-hidden">
+        <div class="px-5 py-4 border-b border-[#e5eeff] flex justify-between items-center">
+          <h3 class="text-lg font-semibold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">Risk Overview — All Rows</h3>
+          <button class="text-xs text-[#004c22] font-semibold flex items-center gap-1 hover:underline" onclick="navigate('spread', document.querySelector('[data-screen=spread]'))">
+            Full map <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+          </button>
+        </div>
+        <div class="p-5">
+          <!-- Row risk bars -->
+          <div class="space-y-3">
+            <div class="flex items-center gap-3 group cursor-pointer" onclick="navigate('row42', document.querySelector('[data-screen=row42_fake] ?? this'))">
+              <span class="text-sm font-bold w-16 text-[#0b1c30]">Row 42</span>
+              <div class="flex-1 h-2.5 bg-[#eff4ff] rounded-full overflow-hidden">
+                <div class="h-full bg-[#ba1a1a] rounded-full" style="width:87%"></div>
+              </div>
+              <span class="text-sm font-bold text-[#ba1a1a] w-12 text-right">87</span>
+              <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full bg-[#ffdad6] text-[#93000a]">Critical</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-bold w-16 text-[#0b1c30]">Row 14</span>
+              <div class="flex-1 h-2.5 bg-[#eff4ff] rounded-full overflow-hidden">
+                <div class="h-full bg-[#FF5C5C] rounded-full" style="width:78%"></div>
+              </div>
+              <span class="text-sm font-bold text-[#ba1a1a] w-12 text-right">78</span>
+              <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full bg-[#ffdad6] text-[#93000a]">High</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-bold w-16 text-[#0b1c30]">Row 9</span>
+              <div class="flex-1 h-2.5 bg-[#eff4ff] rounded-full overflow-hidden">
+                <div class="h-full bg-[#fea619] rounded-full" style="width:61%"></div>
+              </div>
+              <span class="text-sm font-bold text-[#855300] w-12 text-right">61</span>
+              <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full bg-[#ffddb8]/40 text-[#855300]">Medium</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-bold w-16 text-[#0b1c30]">Row 22</span>
+              <div class="flex-1 h-2.5 bg-[#eff4ff] rounded-full overflow-hidden">
+                <div class="h-full bg-[#fea619] rounded-full" style="width:54%"></div>
+              </div>
+              <span class="text-sm font-bold text-[#855300] w-12 text-right">54</span>
+              <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full bg-[#ffddb8]/40 text-[#855300]">Medium</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-bold w-16 text-[#0b1c30]">Row 31</span>
+              <div class="flex-1 h-2.5 bg-[#eff4ff] rounded-full overflow-hidden">
+                <div class="h-full bg-[#004c22] rounded-full" style="width:18%"></div>
+              </div>
+              <span class="text-sm font-bold text-[#004c22] w-12 text-right">18</span>
+              <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full bg-[#a6f4b5]/30 text-[#004c22]">Low</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-sm font-bold w-16 text-[#0b1c30]">Row 5</span>
+              <div class="flex-1 h-2.5 bg-[#eff4ff] rounded-full overflow-hidden">
+                <div class="h-full bg-[#004c22] rounded-full" style="width:12%"></div>
+              </div>
+              <span class="text-sm font-bold text-[#004c22] w-12 text-right">12</span>
+              <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 rounded-full bg-[#a6f4b5]/30 text-[#004c22]">Low</span>
+            </div>
+          </div>
+          <div class="mt-4 pt-4 border-t border-[#e5eeff] flex items-center justify-between text-xs text-[#707a6f]">
+            <span>Showing top 6 rows by risk score</span>
+            <button class="text-[#004c22] font-semibold hover:underline" onclick="navigate('spread', document.querySelector('[data-screen=spread]'))">View all 700 rows →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live worker feed -->
+      <div class="card bg-white rounded-xl border border-[#e5eeff] overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-[#e5eeff] flex justify-between items-center">
+          <div class="flex items-center gap-2">
+            <span class="live-dot w-2 h-2 rounded-full bg-[#004c22] inline-block"></span>
+            <h3 class="text-base font-semibold text-[#0b1c30]">Live Worker Feed</h3>
+          </div>
+          <span class="text-xs text-[#707a6f]">Today</span>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-3" id="live-feed">
+          <!-- Worker flags appear here; pre-populated with demo data -->
+          <div class="feed-item flex gap-3 p-3 bg-[#ffdad6]/20 rounded-lg border border-[#ffdad6]/60">
+            <div class="w-8 h-8 rounded-lg bg-[#ffdad6]/50 flex items-center justify-center text-[#ba1a1a] flex-shrink-0">
+              <span class="material-symbols-outlined text-[16px]">pest_control</span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-[#0b1c30]">Botrytis flagged</div>
+              <div class="text-xs text-[#404940] mt-0.5">Row 42 · 5.8m · plant 28</div>
+              <div class="text-[10px] text-[#707a6f] mt-1">08:30 · Andrei</div>
+            </div>
+            <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 h-fit rounded-full bg-[#ffdad6] text-[#93000a] flex-shrink-0">High</span>
+          </div>
+          <div class="feed-item flex gap-3 p-3 bg-[#ffddb8]/10 rounded-lg border border-[#ffddb8]/40">
+            <div class="w-8 h-8 rounded-lg bg-[#ffddb8]/30 flex items-center justify-center text-[#855300] flex-shrink-0">
+              <span class="material-symbols-outlined text-[16px]">bug_report</span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-[#0b1c30]">Whitefly cluster</div>
+              <div class="text-xs text-[#404940] mt-0.5">Row 14 · 2.1m · plant 10</div>
+              <div class="text-[10px] text-[#707a6f] mt-1">07:55 · Kateryna</div>
+            </div>
+            <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 h-fit rounded-full bg-[#ffddb8]/40 text-[#855300] flex-shrink-0">Med</span>
+          </div>
+          <div class="feed-item flex gap-3 p-3 bg-[#eff4ff] rounded-lg border border-[#e5eeff]">
+            <div class="w-8 h-8 rounded-lg bg-[#e5eeff] flex items-center justify-center text-[#004c22] flex-shrink-0">
+              <span class="material-symbols-outlined text-[16px]">check_circle</span>
+            </div>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-[#0b1c30]">Row 31 — clear</div>
+              <div class="text-xs text-[#404940] mt-0.5">100m complete · 0 flags</div>
+              <div class="text-[10px] text-[#707a6f] mt-1">07:44 · Andrei</div>
+            </div>
+            <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 h-fit rounded-full bg-[#a6f4b5]/30 text-[#004c22] flex-shrink-0">Clear</span>
+          </div>
+        </div>
+        <div class="p-3 border-t border-[#e5eeff]">
+          <button class="w-full py-2 text-sm text-[#004c22] font-semibold hover:bg-[#eff4ff] rounded-lg transition-colors" onclick="navigate('history', document.querySelector('[data-screen=history]'))">
+            View all interventions →
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════ SCREEN: DISEASE SPREAD ════════════ -->
+  <section id="screen-spread" class="screen p-0 relative" style="height: calc(100vh - 57px);">
+    <div class="flex h-full">
+      <!-- Map -->
+      <div class="flex-1 flex flex-col bg-white border-r border-[#e5eeff]">
+        <div class="px-5 py-3 border-b border-[#e5eeff] flex justify-between items-center bg-white flex-shrink-0">
+          <h3 class="text-sm font-semibold uppercase tracking-wider text-[#404940]">Zone Alpha — Spatial Spread</h3>
+          <div class="flex gap-2">
+            <button onclick="showToast('Zoom in')" class="p-1.5 rounded bg-[#eff4ff] text-[#004c22] hover:bg-[#e5eeff] transition-colors"><span class="material-symbols-outlined text-[18px]">zoom_in</span></button>
+            <button onclick="showToast('Zoom out')" class="p-1.5 rounded bg-[#eff4ff] text-[#004c22] hover:bg-[#e5eeff] transition-colors"><span class="material-symbols-outlined text-[18px]">zoom_out</span></button>
+            <button onclick="showToast('Layer controls')" class="p-1.5 rounded bg-[#eff4ff] text-[#004c22] hover:bg-[#e5eeff] transition-colors"><span class="material-symbols-outlined text-[18px]">layers</span></button>
+          </div>
+        </div>
+        <div id="shader-wrap" style="position:relative;flex:1;background:#f0f7f0;overflow:hidden;min-height:480px;">
+          <canvas id="spread-canvas" style="display:block;width:100%;height:100%;"></canvas>
+          <div style="position:absolute;top:10px;right:12px;display:flex;gap:6px;align-items:center;font-family:'Inter',sans-serif;font-size:10px;color:#004c22;font-weight:600;background:rgba(255,255,255,.85);padding:4px 8px;border-radius:6px;border:1px solid #c8dbc8;">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#e8f5ea;border:1px solid #bbf7d0;"></span>Healthy&nbsp;
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#fea619;"></span>Watch&nbsp;
+            <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#ba1a1a;"></span>Critical
+          </div>
+          <div style="position:absolute;bottom:10px;right:12px;font-family:'Inter',sans-serif;font-size:11px;color:rgba(0,76,34,.75);background:rgba(255,255,255,.8);padding:3px 8px;border-radius:20px;">
+            <span id="spread-infected-count">0</span> cells at risk
+          </div>
+        </div>
+        <!-- Scrubber -->
+        <div class="px-5 py-3 bg-white border-t border-[#e5eeff] flex-shrink-0">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-medium text-[#404940]">Time Traveler · 30-Day Spread Simulation</span>
+            <span class="text-xs font-bold text-[#004c22]" id="spread-date">Day 29 · Today</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="spread-play-btn" onclick="window._spreadTogglePlay&&window._spreadTogglePlay()" class="text-[#004c22]"><span class="material-symbols-outlined text-[22px]">play_arrow</span></button>
+            <input id="spread-slider" type="range" min="0" max="29" value="29" class="flex-1" oninput="window._spreadDraw&&window._spreadDraw(+this.value)">
+          </div>
+          <div class="flex justify-between text-[10px] text-[#707a6f] mt-1 px-8"><span>Day 0</span><span>Day 7</span><span>Day 14</span><span>Day 21</span><span>Day 29</span></div>
+        </div>
+      </div>
+
+      <!-- Right panel -->
+      <div class="w-80 flex flex-col bg-white overflow-y-auto flex-shrink-0">
+        <!-- Quick stats -->
+        <div class="grid grid-cols-2 gap-3 p-4 border-b border-[#e5eeff]">
+          <div class="bg-[#ffdad6]/20 rounded-lg p-3 border border-[#ffdad6]/40">
+            <div class="text-xs text-[#404940] mb-1">Hotspots</div>
+            <div class="text-2xl font-bold text-[#ba1a1a]" style="font-family:'Playfair Display',serif;">12</div>
+            <div class="text-xs text-[#ba1a1a] flex items-center gap-0.5"><span class="material-symbols-outlined text-[12px]">trending_up</span> +3</div>
+          </div>
+          <div class="bg-[#ffddb8]/10 rounded-lg p-3 border border-[#ffddb8]/40">
+            <div class="text-xs text-[#404940] mb-1">Spread velocity</div>
+            <div class="text-2xl font-bold text-[#855300]" style="font-family:'Playfair Display',serif;">2.4</div>
+            <div class="text-xs text-[#707a6f]">m / day</div>
+          </div>
+        </div>
+        <!-- Pest legend -->
+        <div class="p-4 border-b border-[#e5eeff]">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-[#404940] mb-3">Pest Signatures</h4>
+          <div class="space-y-2.5">
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" checked class="rounded text-[#ba1a1a]">
+              <span class="w-3 h-3 rounded-full bg-[#ba1a1a] shadow-[0_0_6px_rgba(186,26,26,.5)]"></span>
+              <span class="text-sm text-[#0b1c30]">Late Blight (P. infestans)</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" checked class="rounded text-[#855300]">
+              <span class="w-3 h-3 rounded-full bg-[#855300] shadow-[0_0_6px_rgba(133,83,0,.5)]"></span>
+              <span class="text-sm text-[#0b1c30]">Spider Mites</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+              <input type="checkbox" class="rounded text-[#870011]">
+              <span class="w-3 h-3 rounded-full bg-[#870011]"></span>
+              <span class="text-sm text-[#0b1c30]">Fusarium Wilt</span>
+            </label>
+          </div>
+        </div>
+        <!-- High momentum rows -->
+        <div class="p-4 flex-1">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-[#404940] mb-3">High Momentum Rows</h4>
+          <div class="space-y-2">
+            <div class="p-3 bg-[#ffdad6]/20 border border-[#ffdad6]/50 rounded-lg flex items-center justify-between cursor-pointer hover:bg-[#ffdad6]/30 transition-colors" onclick="navigate('row42', null)">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[#ba1a1a] text-[18px]">warning</span>
+                <div><div class="text-sm font-semibold text-[#0b1c30]">Row 42</div><div class="text-xs text-[#404940]">Late Blight</div></div>
+              </div>
+              <div class="text-right"><div class="text-sm font-bold text-[#ba1a1a]">+15%</div><div class="text-[10px] text-[#707a6f]">24h</div></div>
+            </div>
+            <div class="p-3 bg-[#ffddb8]/10 border border-[#ffddb8]/40 rounded-lg flex items-center justify-between cursor-pointer hover:bg-[#ffddb8]/20 transition-colors">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[#855300] text-[18px]">bug_report</span>
+                <div><div class="text-sm font-semibold text-[#0b1c30]">Row 14</div><div class="text-xs text-[#404940]">Spider Mites</div></div>
+              </div>
+              <div class="text-right"><div class="text-sm font-bold text-[#855300]">+8%</div><div class="text-[10px] text-[#707a6f]">24h</div></div>
+            </div>
+            <div class="p-3 bg-[#eff4ff] border border-[#e5eeff] rounded-lg flex items-center justify-between cursor-pointer hover:bg-[#e5eeff] transition-colors">
+              <div class="flex items-center gap-2">
+                <span class="material-symbols-outlined text-[#004c22] text-[18px]">eco</span>
+                <div><div class="text-sm font-semibold text-[#0b1c30]">Row 22</div><div class="text-xs text-[#404940]">Monitoring</div></div>
+              </div>
+              <div class="text-right"><div class="text-sm font-bold text-[#404940]">+2%</div><div class="text-[10px] text-[#707a6f]">24h</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="p-4 border-t border-[#e5eeff]">
+          <button onclick="showToast('Generating intervention plan…')" class="w-full border border-[#004c22] text-[#004c22] font-semibold text-sm py-2.5 rounded-lg hover:bg-[#004c22]/5 transition-colors">
+            Generate Intervention Plan
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════ SCREEN: ACTION HISTORY ════════════ -->
+  <section id="screen-history" class="screen p-8">
+    <!-- Quick stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-6">
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff] flex justify-between items-start">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wide text-[#404940] mb-2">Total Interventions</div>
+          <div class="text-3xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">142</div>
+          <div class="text-xs text-[#004c22] flex items-center gap-1 mt-1 font-medium"><span class="material-symbols-outlined text-[14px]">arrow_upward</span> 12% this month</div>
+        </div>
+        <div class="w-8 h-8 rounded-full bg-[#e5eeff] flex items-center justify-center text-[#004c22]"><span class="material-symbols-outlined text-[16px]">history</span></div>
+      </div>
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff] flex justify-between items-start">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wide text-[#404940] mb-2">Most Treated Zone</div>
+          <div class="text-xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">Sector B-North</div>
+          <div class="text-xs text-[#707a6f] mt-1">42 actions logged</div>
+        </div>
+        <div class="w-8 h-8 rounded-full bg-[#ffddb8]/30 flex items-center justify-center text-[#855300]"><span class="material-symbols-outlined text-[16px]">warning</span></div>
+      </div>
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff] flex justify-between items-start">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wide text-[#404940] mb-2">Active Protocols</div>
+          <div class="text-3xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">7</div>
+          <div class="text-xs text-[#707a6f] mt-1">Ongoing treatments</div>
+        </div>
+        <div class="w-8 h-8 rounded-full bg-[#e5eeff] flex items-center justify-center text-[#004c22]"><span class="material-symbols-outlined text-[16px]">science</span></div>
+      </div>
+    </div>
+
+    <!-- Bento grid -->
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <!-- Table -->
+      <div class="xl:col-span-2 bg-white rounded-xl border border-[#e5eeff] card overflow-hidden flex flex-col" style="max-height:520px;">
+        <div class="px-5 py-4 border-b border-[#e5eeff] flex justify-between items-center flex-shrink-0">
+          <h3 class="text-lg font-semibold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">Recent Interventions</h3>
+          <div class="flex gap-2">
+            <button onclick="showToast('Filter applied')" class="px-3 py-1.5 rounded border border-[#bfc9bd] text-[#404940] hover:border-[#004c22] hover:text-[#004c22] transition-colors text-xs font-semibold flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">filter_list</span> Filter
+            </button>
+            <button onclick="showToast('Export started…')" class="px-3 py-1.5 rounded border border-[#bfc9bd] text-[#404940] hover:border-[#004c22] hover:text-[#004c22] transition-colors text-xs font-semibold flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">download</span> Export
+            </button>
+          </div>
+        </div>
+        <div class="overflow-auto flex-1 p-4">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr>
+                <th class="pb-3 px-2 text-xs font-semibold uppercase tracking-wider text-[#404940] border-b border-[#e5eeff] sticky top-0 bg-white">Action / Treatment</th>
+                <th class="pb-3 px-2 text-xs font-semibold uppercase tracking-wider text-[#404940] border-b border-[#e5eeff] sticky top-0 bg-white">Location</th>
+                <th class="pb-3 px-2 text-xs font-semibold uppercase tracking-wider text-[#404940] border-b border-[#e5eeff] sticky top-0 bg-white hidden sm:table-cell">Date</th>
+                <th class="pb-3 px-2 text-xs font-semibold uppercase tracking-wider text-[#404940] border-b border-[#e5eeff] sticky top-0 bg-white">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#e5eeff] text-sm" id="history-tbody">
+              <!-- Rows populated by JS below; pre-render for no-JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Spatial quick view -->
+      <div class="bg-white rounded-xl border border-[#e5eeff] card overflow-hidden flex flex-col" style="max-height:520px;">
+        <div class="px-5 py-4 border-b border-[#e5eeff] flex-shrink-0">
+          <h3 class="text-base font-semibold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">Spatial Quick-View</h3>
+          <p class="text-xs text-[#707a6f] mt-0.5">Highlighted zones reflect recent interventions.</p>
+        </div>
+        <div class="flex-1 relative p-4 flex flex-col">
+          <div class="flex-1 rounded-lg overflow-hidden border border-[#e5eeff] relative mb-3">
+            <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDxjl6LbrvtUKWuwlUKkJDjcLkc8OmigOSN3_IoXVlEbMt4xftELJir7nfSAHU9WKcU2pC9VwOlOxFaNq5mE7PfQB4Lt28XmUP4Pv8WnDqupNzfQ6jzFHyj4Aas_VZS2o9GBM45VrR1pFdMCe-URmksb-W_KsSzwC6hI170YpHj5F1lox4zxDgL8VG_5wvPEnrUqq6dgxuyKW4Jw0X_yYKX4wXXuJHy-_DDveaF442sm_VN0J5_ERTb5rSi3Hh-eEdGSw3AV4sIM-3C"
+                 alt="Floor plan" class="w-full h-full object-cover opacity-80 absolute inset-0">
+            <div class="absolute top-[20%] left-[30%] w-16 h-16 border-2 border-[#fea619] bg-[#fea619]/20 rounded" style="animation:pulse-dot 2s infinite"></div>
+            <div class="absolute top-[50%] right-[20%] w-20 h-12 border-2 border-[#004c22] bg-[#004c22]/20 rounded"></div>
+          </div>
+          <div class="bg-[#f9f7f2] rounded-lg p-3 border border-[#e5eeff]">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-[#404940] mb-2">Legend</p>
+            <div class="space-y-1.5 text-sm">
+              <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-sm bg-[#fea619]/40 border border-[#fea619]"></div><span>Active treatment</span></div>
+              <div class="flex items-center gap-2"><div class="w-3 h-3 rounded-sm bg-[#004c22]/20 border border-[#004c22]"></div><span>Recently completed</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════ SCREEN: PESTICIDE CAMPAIGNS ════════════ -->
+  <section id="screen-campaigns" class="screen p-8">
+    <!-- Stats -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff]">
+        <div class="text-xs font-semibold uppercase tracking-wide text-[#404940] mb-2">Active Campaigns</div>
+        <div class="text-3xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">4</div>
+        <div class="text-xs text-[#004c22] font-medium mt-1">Across 6 zones</div>
+      </div>
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff]">
+        <div class="text-xs font-semibold uppercase tracking-wide text-[#404940] mb-2">Avg Efficacy</div>
+        <div class="text-3xl font-bold text-[#004c22]" style="font-family:'Playfair Display',serif;">71<span class="text-base text-[#707a6f] font-normal">%</span></div>
+        <div class="text-xs text-[#004c22] font-medium flex items-center gap-1 mt-1"><span class="material-symbols-outlined text-[12px]">arrow_upward</span> +8% vs last season</div>
+      </div>
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff]">
+        <div class="text-xs font-semibold uppercase tracking-wide text-[#404940] mb-2">Pending Review</div>
+        <div class="text-3xl font-bold text-[#855300]" style="font-family:'Playfair Display',serif;">2</div>
+        <div class="text-xs text-[#707a6f] mt-1">Efficacy check due</div>
+      </div>
+      <div class="card bg-white rounded-xl p-5 border border-[#e5eeff]">
+        <div class="text-xs font-semibold uppercase tracking-wide text-[#404940] mb-2">Spray Area</div>
+        <div class="text-3xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">3.2<span class="text-base text-[#707a6f] font-normal">ha</span></div>
+        <div class="text-xs text-[#707a6f] mt-1">vs 8ha total (40%)</div>
+      </div>
+    </div>
+
+    <!-- Campaigns table + efficacy panel -->
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+      <!-- Table -->
+      <div class="xl:col-span-2 bg-white rounded-xl border border-[#e5eeff] card overflow-hidden flex flex-col">
+        <div class="px-5 py-4 border-b border-[#e5eeff] flex justify-between items-center flex-shrink-0">
+          <h3 class="text-lg font-semibold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">Campaign Log</h3>
+          <button onclick="showToast('New campaign form coming soon')" class="px-3 py-2 bg-[#004c22] text-white text-xs font-bold rounded-lg hover:bg-[#166534] transition-colors flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[14px]">add</span> New Campaign
+          </button>
+        </div>
+        <div class="overflow-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-[#f9f7f2]">
+                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#404940]">Campaign</th>
+                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#404940]">Zone</th>
+                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#404940] hidden sm:table-cell">Product</th>
+                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#404940] hidden md:table-cell">Started</th>
+                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#404940]">Efficacy</th>
+                <th class="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#404940]">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#e5eeff] text-sm">
+              <!-- Row 1 -->
+              <tr class="hover:bg-[#f9f7f2] transition-colors cursor-pointer" onclick="selectCampaign(0)">
+                <td class="px-4 py-4">
+                  <div class="font-semibold text-[#0b1c30]">Whitefly Control</div>
+                  <div class="text-xs text-[#707a6f] mt-0.5">EcoBlast Pro</div>
+                </td>
+                <td class="px-4 py-4"><span class="text-xs font-medium bg-[#e5eeff] text-[#0b1c30] px-2 py-0.5 rounded">Row A12–A20</span></td>
+                <td class="px-4 py-4 text-[#404940] hidden sm:table-cell">Pyrethrin spray</td>
+                <td class="px-4 py-4 text-[#404940] hidden md:table-cell">Oct 24</td>
+                <td class="px-4 py-4">
+                  <div class="flex items-center gap-2">
+                    <div class="w-16 h-1.5 bg-[#e5eeff] rounded-full overflow-hidden">
+                      <div class="h-full bg-[#855300] rounded-full" style="width:48%"></div>
+                    </div>
+                    <span class="text-xs font-bold text-[#855300]">48%</span>
+                  </div>
+                </td>
+                <td class="px-4 py-4"><span class="badge-active text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full">Active</span></td>
+              </tr>
+              <!-- Row 2 -->
+              <tr class="hover:bg-[#f9f7f2] transition-colors cursor-pointer" onclick="selectCampaign(1)">
+                <td class="px-4 py-4">
+                  <div class="font-semibold text-[#0b1c30]">Fungicide Round 3</div>
+                  <div class="text-xs text-[#707a6f] mt-0.5">Neem oil application</div>
+                </td>
+                <td class="px-4 py-4"><span class="text-xs font-medium bg-[#e5eeff] text-[#0b1c30] px-2 py-0.5 rounded">Row D01–D10</span></td>
+                <td class="px-4 py-4 text-[#404940] hidden sm:table-cell">Neem oil spray</td>
+                <td class="px-4 py-4 text-[#404940] hidden md:table-cell">Oct 18</td>
+                <td class="px-4 py-4">
+                  <div class="flex items-center gap-2">
+                    <div class="w-16 h-1.5 bg-[#e5eeff] rounded-full overflow-hidden">
+                      <div class="h-full bg-[#004c22] rounded-full" style="width:83%"></div>
+                    </div>
+                    <span class="text-xs font-bold text-[#004c22]">83%</span>
+                  </div>
+                </td>
+                <td class="px-4 py-4"><span class="badge-done text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full">Done</span></td>
+              </tr>
+              <!-- Row 3 -->
+              <tr class="hover:bg-[#f9f7f2] transition-colors cursor-pointer" onclick="selectCampaign(2)">
+                <td class="px-4 py-4">
+                  <div class="font-semibold text-[#0b1c30]">Biocontrol Release</div>
+                  <div class="text-xs text-[#707a6f] mt-0.5">Ladybug introduction</div>
+                </td>
+                <td class="px-4 py-4"><span class="text-xs font-medium bg-[#e5eeff] text-[#0b1c30] px-2 py-0.5 rounded">Sector C-South</span></td>
+                <td class="px-4 py-4 text-[#404940] hidden sm:table-cell">Beneficial insects</td>
+                <td class="px-4 py-4 text-[#404940] hidden md:table-cell">Oct 21</td>
+                <td class="px-4 py-4">
+                  <div class="flex items-center gap-2">
+                    <div class="w-16 h-1.5 bg-[#e5eeff] rounded-full overflow-hidden">
+                      <div class="h-full bg-[#707a6f] rounded-full" style="width:33%"></div>
+                    </div>
+                    <span class="text-xs font-bold text-[#707a6f]">33%</span>
+                  </div>
+                </td>
+                <td class="px-4 py-4"><span class="badge-monitor text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full">Monitoring</span></td>
+              </tr>
+              <!-- Row 4 -->
+              <tr class="hover:bg-[#f9f7f2] transition-colors cursor-pointer" onclick="selectCampaign(3)">
+                <td class="px-4 py-4">
+                  <div class="font-semibold text-[#0b1c30]">Spider Mite Strike</div>
+                  <div class="text-xs text-[#707a6f] mt-0.5">Predatory mite release</div>
+                </td>
+                <td class="px-4 py-4"><span class="text-xs font-medium bg-[#ffdad6]/40 text-[#ba1a1a] border border-[#ffdad6] px-2 py-0.5 rounded">Row 42 · 65m</span></td>
+                <td class="px-4 py-4 text-[#404940] hidden sm:table-cell">P. persimilis</td>
+                <td class="px-4 py-4 text-[#404940] hidden md:table-cell">Today</td>
+                <td class="px-4 py-4">
+                  <div class="flex items-center gap-2">
+                    <div class="w-16 h-1.5 bg-[#e5eeff] rounded-full overflow-hidden">
+                      <div class="h-full bg-[#bfc9bd] rounded-full" style="width:5%"></div>
+                    </div>
+                    <span class="text-xs font-bold text-[#707a6f]">—</span>
+                  </div>
+                </td>
+                <td class="px-4 py-4"><span class="badge-pending text-[10px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full">New</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Efficacy detail panel -->
+      <div class="bg-white rounded-xl border border-[#e5eeff] card overflow-hidden flex flex-col" id="campaign-detail">
+        <div class="px-5 py-4 border-b border-[#e5eeff]">
+          <h3 class="text-base font-semibold text-[#0b1c30]" style="font-family:'Playfair Display',serif;" id="detail-title">Fungicide Round 3</h3>
+          <p class="text-xs text-[#707a6f] mt-0.5" id="detail-sub">Neem oil · Row D01–D10 · Oct 18</p>
+        </div>
+        <div class="p-5 flex-1 overflow-y-auto">
+          <!-- Before / After -->
+          <p class="text-[10px] font-bold uppercase tracking-wider text-[#404940] mb-3">Before vs. After Treatment</p>
+          <div class="space-y-4 mb-5" id="detail-bars">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5"><span class="font-medium text-[#0b1c30]">Day 0 (before)</span><span class="font-bold text-[#ba1a1a]">Risk 65</span></div>
+              <div class="h-2.5 bg-[#eff4ff] rounded-full overflow-hidden"><div class="h-full bg-[#ba1a1a] rounded-full eff-bar" style="--w:65%;width:65%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5"><span class="font-medium text-[#0b1c30]">Day 3</span><span class="font-bold text-[#855300]">Risk 42</span></div>
+              <div class="h-2.5 bg-[#eff4ff] rounded-full overflow-hidden"><div class="h-full bg-[#855300] rounded-full eff-bar" style="--w:42%;width:42%"></div></div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1.5"><span class="font-medium text-[#0b1c30]">Day 7 (today)</span><span class="font-bold text-[#004c22]">Risk 11</span></div>
+              <div class="h-2.5 bg-[#eff4ff] rounded-full overflow-hidden"><div class="h-full bg-[#004c22] rounded-full eff-bar" style="--w:11%;width:11%"></div></div>
+            </div>
+          </div>
+          <!-- Efficacy score -->
+          <div class="bg-[#a6f4b5]/20 border border-[#a6f4b5]/40 rounded-xl p-4 mb-4 text-center">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-[#404940] mb-1">Overall Efficacy</div>
+            <div class="text-4xl font-bold text-[#004c22]" id="detail-eff" style="font-family:'Playfair Display',serif;">83<span class="text-lg text-[#707a6f] font-normal">%</span></div>
+            <div class="text-xs text-[#004c22] font-medium mt-1" id="detail-verdict">Excellent — treatment effective</div>
+          </div>
+          <!-- Notes -->
+          <div class="text-xs text-[#404940] leading-relaxed" id="detail-notes">
+            Risk dropped from 65 → 11 over 7 days. Fungal spore load below threshold. Re-check in 5 days; consider preventive reapplication if humidity exceeds 85%.
+          </div>
+        </div>
+        <div class="p-4 border-t border-[#e5eeff]">
+          <button onclick="showToast('Campaign report exported')" class="w-full border border-[#004c22] text-[#004c22] text-sm font-semibold py-2.5 rounded-lg hover:bg-[#004c22]/5 transition-colors flex items-center justify-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">download</span> Export Report
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════ SCREEN: ROW 42 DETAIL ════════════ -->
+  <section id="screen-row42" class="screen p-8">
+    <!-- Breadcrumb -->
+    <div class="flex justify-between items-center mb-5">
+      <div class="flex items-center gap-2 text-sm text-[#707a6f]">
+        <button class="hover:text-[#004c22] transition-colors flex items-center gap-1" onclick="navigate('spread', document.querySelector('[data-screen=spread]'))">
+          <span class="material-symbols-outlined text-[14px]">arrow_back</span> Zone Monitoring
+        </button>
+        <span class="material-symbols-outlined text-[12px]">chevron_right</span>
+        <span>Greenhouse Alpha</span>
+        <span class="material-symbols-outlined text-[12px]">chevron_right</span>
+        <span class="text-[#0b1c30] font-semibold">Row 42</span>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="showToast('Exporting…')" class="px-4 py-2 border border-[#004c22] text-[#004c22] text-sm font-semibold rounded-lg hover:bg-[#004c22]/5 transition-colors flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">download</span> Export
+        </button>
+        <button onclick="showToast('Log action form opening…')" class="px-4 py-2 bg-[#004c22] text-white text-sm font-semibold rounded-lg hover:bg-[#166534] transition-colors flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">add</span> Log Action
+        </button>
+      </div>
+    </div>
+
+    <!-- Hero -->
+    <div class="bg-white rounded-xl border border-[#e5eeff] card p-6 mb-5 relative overflow-hidden">
+      <div class="absolute inset-0 opacity-10 pointer-events-none" style="background:radial-gradient(circle at right top, #166534 0%, transparent 40%)"></div>
+      <div class="relative flex justify-between items-end">
+        <div>
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider px-2 py-1 rounded bg-[#ffdad6] text-[#93000a] flex items-center gap-1">
+              <span class="material-symbols-outlined text-[12px] fill">warning</span> High Risk
+            </span>
+            <span class="text-xs font-medium px-2 py-1 rounded bg-[#e5eeff] text-[#0b1c30] flex items-center gap-1">
+              <span class="material-symbols-outlined text-[12px]">straighten</span> 100m Length
+            </span>
+          </div>
+          <h1 class="text-3xl font-bold text-[#0b1c30]" style="font-family:'Playfair Display',serif;">Row 42 Risk Analytics</h1>
+        </div>
+        <div class="flex gap-10 text-right">
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-[#707a6f] mb-1">Risk Score</p>
+            <p class="text-4xl font-bold text-[#ba1a1a]" style="font-family:'Playfair Display',serif;">87<span class="text-xl text-[#707a6f] font-normal">/100</span></p>
+          </div>
+          <div>
+            <p class="text-[10px] uppercase tracking-wider text-[#707a6f] mb-1">7-Day Trend</p>
+            <p class="text-2xl font-bold text-[#ba1a1a] flex items-center gap-1">
+              <span class="material-symbols-outlined">trending_up</span> +12%
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Left: spatial map + charts -->
+      <div class="lg:col-span-2 flex flex-col gap-5">
+        <!-- Spatial detection map -->
+        <div class="bg-white rounded-xl border border-[#e5eeff] card p-5">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#404940] flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[16px]">map</span> Spatial Detection Map (0–100m)
+            </h3>
+          </div>
+          <div class="relative w-full h-14 mb-4">
+            <div class="absolute top-1/2 left-0 w-full h-3 bg-[#e5eeff] rounded-full -translate-y-1/2 overflow-hidden border border-[#bfc9bd]/30 shadow-inner">
+              <div class="absolute inset-0 bg-[#004c22]/10"></div>
+            </div>
+            <!-- Whiteflies at 20m -->
+            <div class="absolute top-1/2 left-[20%] w-4 h-4 rounded-full bg-[#fea619] -translate-x-1/2 -translate-y-1/2 border-2 border-white shadow z-10 cursor-pointer hover:scale-125 transition-transform" title="Whitefly cluster · 20m"></div>
+            <!-- Spider mites 60–70m -->
+            <div class="absolute top-1/2 left-[65%] w-24 h-5 rounded-full bg-[#ba1a1a]/40 -translate-x-1/2 -translate-y-1/2 blur-[2px]"></div>
+            <div class="absolute top-1/2 left-[62%] w-5 h-5 rounded-full bg-[#ba1a1a] -translate-x-1/2 -translate-y-1/2 border-2 border-white shadow z-20 cursor-pointer hover:scale-125 transition-transform" title="Spider mite cluster · 62m" style="animation:pulse-dot 1.4s ease-in-out infinite"></div>
+            <div class="absolute top-1/2 left-[68%] w-4 h-4 rounded-full bg-[#ba1a1a] -translate-x-1/2 -translate-y-1/2 border-2 border-white shadow z-10 cursor-pointer hover:scale-125 transition-transform"></div>
+            <!-- Aphids at 85m -->
+            <div class="absolute top-1/2 left-[85%] w-3 h-3 rounded-full bg-[#004c22] -translate-x-1/2 -translate-y-1/2 border-2 border-white shadow z-10 cursor-pointer hover:scale-125 transition-transform" title="Aphids · 85m"></div>
+            <div class="absolute bottom-0 left-0 w-full flex justify-between text-[10px] text-[#707a6f] font-medium px-1">
+              <span>0m</span><span>25m</span><span>50m</span><span>75m</span><span>100m</span>
+            </div>
+          </div>
+          <div class="bg-[#f9f7f2] rounded-lg p-3 border border-[#e5eeff] flex gap-3 text-sm text-[#404940]">
+            <span class="material-symbols-outlined text-[#ba1a1a] text-[18px] flex-shrink-0">info</span>
+            <p>Critical concentration of <strong>Spider Mites</strong> between 60–70m. Immediate targeted intervention recommended.</p>
+          </div>
+        </div>
+
+        <!-- Charts row -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Timeline scatter -->
+          <div class="bg-white rounded-xl border border-[#e5eeff] card p-5">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[#404940] flex items-center gap-1.5 mb-4">
+              <span class="material-symbols-outlined text-[16px]">timeline</span> Detection Timeline (30D)
+            </h3>
+            <div class="relative border-l border-b border-[#bfc9bd]/40 pb-7 pl-3 mt-4" style="height:140px">
+              <div class="absolute left-[-26px] top-0 bottom-7 flex flex-col justify-between text-[10px] text-[#707a6f] font-medium"><span>High</span><span>Med</span><span>Low</span></div>
+              <div class="absolute top-[10%] w-full border-t border-dashed border-[#e5eeff]"></div>
+              <div class="absolute top-[50%] w-full border-t border-dashed border-[#e5eeff]"></div>
+              <div class="absolute top-[90%] w-full border-t border-dashed border-[#e5eeff]"></div>
+              <div class="absolute top-[85%] left-[10%] w-2.5 h-2.5 rounded-full bg-[#ba1a1a] cursor-pointer hover:ring-4 ring-[#ba1a1a]/20"></div>
+              <div class="absolute top-[50%] left-[40%] w-3 h-3 rounded-full bg-[#ba1a1a] cursor-pointer hover:ring-4 ring-[#ba1a1a]/20"></div>
+              <div class="absolute top-[15%] left-[80%] w-4 h-4 rounded-full bg-[#ba1a1a] cursor-pointer hover:ring-4 ring-[#ba1a1a]/20" style="animation:pulse-dot 1.4s infinite"></div>
+              <div class="absolute top-[60%] left-[20%] w-3 h-3 rounded-full bg-[#fea619] cursor-pointer hover:ring-4 ring-[#fea619]/20"></div>
+              <div class="absolute top-[40%] left-[65%] w-3 h-3 rounded-full bg-[#fea619] cursor-pointer hover:ring-4 ring-[#fea619]/20"></div>
+              <div class="absolute top-[90%] left-[5%] w-2 h-2 rounded-full bg-[#004c22] cursor-pointer"></div>
+              <div class="absolute top-[80%] left-[50%] w-2.5 h-2.5 rounded-full bg-[#004c22] cursor-pointer"></div>
+              <div class="absolute bottom-[-22px] left-0 w-full flex justify-between text-[10px] text-[#707a6f] font-medium px-2"><span>-30d</span><span>-15d</span><span>Today</span></div>
+            </div>
+            <div class="mt-6 flex flex-wrap gap-3 justify-center text-[11px] text-[#404940]">
+              <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#ba1a1a] inline-block"></span> Spider Mites</div>
+              <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#fea619] inline-block"></span> Whiteflies</div>
+              <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#004c22] inline-block"></span> Aphids</div>
+            </div>
+          </div>
+          <!-- Risk breakdown bars -->
+          <div class="bg-white rounded-xl border border-[#e5eeff] card p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-[#404940] flex items-center gap-1.5 mb-4">
+                <span class="material-symbols-outlined text-[16px]">pie_chart</span> Risk Breakdown
+              </h3>
+              <div class="space-y-4">
+                <div>
+                  <div class="flex justify-between text-sm mb-1.5"><span class="font-medium text-[#0b1c30]">Spider Mites</span><span class="font-bold text-[#ba1a1a]">68%</span></div>
+                  <div class="h-2 bg-[#eff4ff] rounded-full overflow-hidden"><div class="h-full bg-[#ba1a1a] rounded-full" style="width:68%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-sm mb-1.5"><span class="font-medium text-[#0b1c30]">Whiteflies</span><span class="font-bold text-[#855300]">22%</span></div>
+                  <div class="h-2 bg-[#eff4ff] rounded-full overflow-hidden"><div class="h-full bg-[#fea619] rounded-full" style="width:22%"></div></div>
+                </div>
+                <div>
+                  <div class="flex justify-between text-sm mb-1.5"><span class="font-medium text-[#0b1c30]">Aphids</span><span class="font-bold text-[#004c22]">10%</span></div>
+                  <div class="h-2 bg-[#eff4ff] rounded-full overflow-hidden"><div class="h-full bg-[#004c22] rounded-full" style="width:10%"></div></div>
+                </div>
+              </div>
+            </div>
+            <p class="text-xs text-[#707a6f] mt-4 pt-4 border-t border-[#e5eeff]">Dominant threat expanding rapidly. Recommend immediate biocontrol in Zone C.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: treatment log -->
+      <div class="bg-white rounded-xl border border-[#e5eeff] card flex flex-col overflow-hidden">
+        <div class="px-5 py-4 border-b border-[#e5eeff] flex justify-between items-center">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-[#404940] flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">receipt_long</span> Treatment Log
+          </h3>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4">
+          <div class="relative border-l-2 border-[#e5eeff] ml-3 space-y-5 pb-4">
+            <div class="relative pl-5">
+              <div class="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-white border-2 border-[#004c22]"></div>
+              <span class="text-xs text-[#707a6f]">Today, 08:30</span>
+              <p class="text-sm font-semibold text-[#0b1c30] mt-0.5">Predatory Mite Release</p>
+              <div class="bg-[#f9f7f2] p-3 rounded-lg border border-[#e5eeff] mt-2 flex items-start gap-2">
+                <span class="material-symbols-outlined text-[#004c22] text-[16px] mt-0.5 flex-shrink-0">eco</span>
+                <div>
+                  <p class="text-xs text-[#404940]">P. persimilis at 65m mark.</p>
+                  <p class="text-[10px] text-[#004c22] font-semibold mt-1">Pending observation</p>
+                </div>
+              </div>
+            </div>
+            <div class="relative pl-5">
+              <div class="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-white border-2 border-[#bfc9bd]"></div>
+              <span class="text-xs text-[#707a6f]">Oct 12, 14:15</span>
+              <p class="text-sm font-semibold text-[#0b1c30] mt-0.5">Targeted Spray (Organic)</p>
+              <div class="bg-[#f9f7f2] p-3 rounded-lg border border-[#e5eeff] mt-2">
+                <p class="text-xs text-[#404940]">Neem oil on whitefly clusters.</p>
+                <p class="text-[10px] text-[#004c22] font-semibold mt-1 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[12px]">trending_down</span> Risk ↓ 15%
+                </p>
+              </div>
+            </div>
+            <div class="relative pl-5">
+              <div class="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-white border-2 border-[#bfc9bd]"></div>
+              <span class="text-xs text-[#707a6f]">Oct 05, 09:00</span>
+              <p class="text-sm font-semibold text-[#0b1c30] mt-0.5">Pruning &amp; Clearing</p>
+              <div class="bg-[#f9f7f2] p-3 rounded-lg border border-[#e5eeff] mt-2">
+                <p class="text-xs text-[#404940]">Removed infested lower foliage, 20m mark.</p>
+                <p class="text-[10px] text-[#707a6f] font-medium mt-1 flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[12px]">horizontal_rule</span> No significant change
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="p-4 border-t border-[#e5eeff]">
+          <button onclick="showToast('Opening full history…')" class="w-full py-2 text-sm text-[#004c22] font-semibold hover:bg-[#eff4ff] rounded-lg transition-colors border border-transparent hover:border-[#004c22]/20">
+            View Full History
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div><!-- /main canvas -->
+
+<div id="toast"></div>
+
+<script>
+// ── Navigation ──────────────────────────────────────────
+const TITLES = { overview:'Overview', spread:'Disease Spread Analysis', history:'Action History', campaigns:'Pesticide Campaigns', row42:'Row 42 Risk Analytics' };
+
+function navigate(id, el) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const screen = document.getElementById('screen-' + id);
+  if (screen) screen.classList.add('active');
+  document.getElementById('page-title').textContent = TITLES[id] || id;
+  // update nav highlight
+  const navEl = el || document.querySelector(`[data-screen="${id}"]`);
+  if (navEl && navEl.classList.contains('nav-item')) navEl.classList.add('active');
+  // init shader once spread is visible
+  if (id === 'spread' && !window._shaderInited) initSpreadMap();
+  // poll localStorage for worker flags
+  checkWorkerFlags();
+}
+
+// ── History table ────────────────────────────────────────
+const INTERVENTIONS = [
+  { icon:'pest_control', iconBg:'bg-[#ffdad6]/30', iconColor:'text-[#ba1a1a]', name:'Pesticide Application', sub:'EcoBlast Pro', loc:'Row A14–A20', date:'Oct 24, 2023', time:'08:30 AM', status:'Active', statusDot:'bg-[#fea619]', statusColor:'text-[#855300]' },
+  { icon:'water_drop', iconBg:'bg-[#e5eeff]', iconColor:'text-[#004c22]', name:'Irrigation Adjustment', sub:'+15% Volume', loc:'Block B', date:'Oct 23, 2023', time:'14:15 PM', status:'Completed', statusDot:'bg-[#004c22]', statusColor:'text-[#004c22]' },
+  { icon:'eco', iconBg:'bg-[#a6f4b5]/20', iconColor:'text-[#004c22]', name:'Biological Control', sub:'Ladybug Release', loc:'Sector C-South', date:'Oct 21, 2023', time:'09:00 AM', status:'Follow-up', statusDot:'bg-[#870011]', statusColor:'text-[#870011]' },
+  { icon:'pest_control', iconBg:'bg-[#ffdad6]/30', iconColor:'text-[#ba1a1a]', name:'Fungicide Treatment', sub:'Neem Oil Spray', loc:'Row D01–D10', date:'Oct 18, 2023', time:'16:45 PM', status:'Completed', statusDot:'bg-[#004c22]', statusColor:'text-[#004c22]' },
+  { icon:'water_drop', iconBg:'bg-[#e5eeff]', iconColor:'text-[#004c22]', name:'Irrigation Adjustment', sub:'-10% Volume', loc:'Block A', date:'Oct 17, 2023', time:'11:00 AM', status:'Completed', statusDot:'bg-[#004c22]', statusColor:'text-[#004c22]' },
+  { icon:'eco', iconBg:'bg-[#a6f4b5]/20', iconColor:'text-[#004c22]', name:'Predatory Mite Release', sub:'P. persimilis', loc:'Row 42 · 65m', date:'Today', time:'08:30 AM', status:'Active', statusDot:'bg-[#fea619]', statusColor:'text-[#855300]' },
+];
+
+(function buildTable() {
+  const tbody = document.getElementById('history-tbody');
+  INTERVENTIONS.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-[#f9f7f2] transition-colors cursor-pointer';
+    tr.innerHTML = `
+      <td class="py-4 px-2">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-lg ${r.iconBg} flex items-center justify-center ${r.iconColor} flex-shrink-0">
+            <span class="material-symbols-outlined text-[18px]">${r.icon}</span>
+          </div>
+          <div><div class="font-semibold text-[#0b1c30] text-sm">${r.name}</div><div class="text-xs text-[#707a6f] mt-0.5">${r.sub}</div></div>
+        </div>
+      </td>
+      <td class="py-4 px-2"><span class="text-xs font-medium bg-[#e5eeff] text-[#0b1c30] px-2 py-0.5 rounded">${r.loc}</span></td>
+      <td class="py-4 px-2 hidden sm:table-cell text-sm text-[#404940]"><div>${r.date}</div><div class="text-xs opacity-70">${r.time}</div></td>
+      <td class="py-4 px-2">
+        <div class="flex items-center gap-1.5">
+          <div class="w-2 h-2 rounded-full ${r.statusDot}"></div>
+          <span class="text-xs font-semibold uppercase tracking-wide ${r.statusColor}">${r.status}</span>
+        </div>
+      </td>`;
+    tbody.appendChild(tr);
+  });
+})();
+
+// ── Campaign detail panel ────────────────────────────────
+const CAMPAIGNS = [
+  { title:'Whitefly Control', sub:'Pyrethrin · Row A12–A20 · Oct 24', bars:[[78,'Risk 78','bg-[#ba1a1a]'],[62,'Risk 62','bg-[#855300]'],[40,'Risk 40','bg-[#855300]']], eff:'48%', effVal:48, verdict:'In progress — moderate reduction', notes:'Risk dropping but slower than expected. Whitefly population partly resistant. Consider switching to Spinosad next cycle if no improvement in 5 days.' },
+  { title:'Fungicide Round 3', sub:'Neem oil · Row D01–D10 · Oct 18', bars:[[65,'Risk 65','bg-[#ba1a1a]'],[42,'Risk 42','bg-[#855300]'],[11,'Risk 11','bg-[#004c22]']], eff:'83%', effVal:83, verdict:'Excellent — treatment effective', notes:'Risk dropped from 65 → 11 over 7 days. Fungal spore load below threshold. Re-check in 5 days; preventive reapplication if humidity exceeds 85%.' },
+  { title:'Biocontrol Release', sub:'Ladybugs · Sector C-South · Oct 21', bars:[[45,'Risk 45','bg-[#ba1a1a]'],[41,'Risk 41','bg-[#855300]'],[38,'Risk 38','bg-[#855300]']], eff:'16%', effVal:16, verdict:'Pending — too early to assess', notes:'Beneficial insect populations still establishing. Typical lag is 10–14 days before visible pest reduction. Avoid chemical interventions in this zone.' },
+  { title:'Spider Mite Strike', sub:'P. persimilis · Row 42 · Today', bars:[[87,'Risk 87','bg-[#ba1a1a]']], eff:'—', effVal:0, verdict:'Day 0 — baseline recorded', notes:'Predatory mites released at 65m mark this morning. First assessment in 72 hours. Do not irrigate overhead until established.' },
+];
+
+function selectCampaign(i) {
+  const c = CAMPAIGNS[i];
+  document.getElementById('detail-title').textContent = c.title;
+  document.getElementById('detail-sub').textContent = c.sub;
+  document.getElementById('detail-eff').innerHTML = c.eff + (c.effVal > 0 ? '<span class="text-lg text-[#707a6f] font-normal">%</span>' : '');
+  document.getElementById('detail-verdict').textContent = c.verdict;
+  document.getElementById('detail-notes').textContent = c.notes;
+  const bars = document.getElementById('detail-bars');
+  const labels = ['Day 0 (before)','Day 3','Day 7 (today)','Day 14'];
+  bars.innerHTML = c.bars.map((b,j) => `
+    <div>
+      <div class="flex justify-between text-xs mb-1.5"><span class="font-medium text-[#0b1c30]">${labels[j]}</span><span class="font-bold">${b[1]}</span></div>
+      <div class="h-2.5 bg-[#eff4ff] rounded-full overflow-hidden"><div class="h-full ${b[2]} rounded-full" style="width:${b[0]}%"></div></div>
+    </div>`).join('');
+  // Animate efficacy color
+  const effEl = document.getElementById('detail-eff');
+  effEl.className = 'text-4xl font-bold ' + (c.effVal >= 70 ? 'text-[#004c22]' : c.effVal >= 40 ? 'text-[#855300]' : 'text-[#ba1a1a]');
+}
+selectCampaign(1); // default
+
+// ── Worker flag integration (localStorage) ───────────────
+function checkWorkerFlags() {
+  try {
+    const raw = localStorage.getItem('virgil_flags');
+    if (!raw) return;
+    const flags = JSON.parse(raw);
+    if (!flags.length) return;
+    // Show badge
+    const badge = document.getElementById('live-alert-badge');
+    badge.classList.remove('hidden');
+    badge.classList.add('flex');
+    document.getElementById('live-alert-text').textContent = flags.length + ' new flag' + (flags.length > 1 ? 's' : '');
+    // Prepend to live feed
+    const feed = document.getElementById('live-feed');
+    flags.slice().reverse().forEach(f => {
+      const existing = document.getElementById('flag-' + f.id);
+      if (existing) return;
+      const div = document.createElement('div');
+      div.id = 'flag-' + f.id;
+      div.className = 'feed-item flex gap-3 p-3 bg-[#ffdad6]/20 rounded-lg border border-[#ffdad6]/60 animate-pulse';
+      div.innerHTML = `
+        <div class="w-8 h-8 rounded-lg bg-[#ffdad6]/50 flex items-center justify-center text-[#ba1a1a] flex-shrink-0">
+          <span class="material-symbols-outlined text-[16px]">pest_control</span>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-semibold text-[#0b1c30]">${f.name} — flagged <span class="text-[10px] font-normal text-[#004c22] ml-1">LIVE</span></div>
+          <div class="text-xs text-[#404940] mt-0.5">Row ${f.row} · ${f.meter}m · plant ${f.plant}</div>
+          <div class="text-[10px] text-[#707a6f] mt-1">${f.time} · Worker app</div>
+        </div>
+        <span class="text-[10px] uppercase tracking-wide font-bold px-2 py-0.5 h-fit rounded-full bg-[#ffdad6] text-[#93000a] flex-shrink-0">High</span>`;
+      feed.prepend(div);
+      setTimeout(() => div.classList.remove('animate-pulse'), 3000);
+    });
+  } catch(e) {}
+}
+
+// Poll for worker flags every 3s
+setInterval(checkWorkerFlags, 3000);
+checkWorkerFlags();
+
+// ── Toast ────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ── Disease spread simulation (Time Traveler) ─────────────
+function initSpreadMap() {
+  window._shaderInited = true;
+  const canvas = document.getElementById('spread-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+
+  const ROWS = 18, COLS = 42, DAYS = 30;
+
+  // Seed outbreaks: row, col, daily spread radius, jitter seed
+  const SEEDS = [
+    { r: 2,  c: 8,  spd: 1.05, jx: 0.7,  jy: 0.5  }, // Botrytis cinerea
+    { r: 13, c: 31, spd: 0.82, jx: -0.4, jy: 0.8  }, // Spider mites
+    { r: 7,  c: 20, spd: 1.35, jx: 0.3,  jy: -0.6 }, // Late blight
+    { r: 10, c: 5,  spd: 0.62, jx: 0.6,  jy: 0.3  }, // Aphid cluster
+  ];
+
+  // Pseudo-noise for organic blob edges (deterministic)
+  function hash(x, y) {
+    let h = (x * 374761393 + y * 668265263) >>> 0;
+    h = (h ^ (h >>> 13)) * 1274126177 >>> 0;
+    return (h >>> 0) / 4294967296;
+  }
+
+  function getLevel(r, c, day) {
+    let v = 0;
+    for (const s of SEEDS) {
+      const R = s.spd * day + 0.15;
+      // Add organic edge noise
+      const angle = Math.atan2(c - s.c, r - s.r);
+      const noise = 0.3 * (hash(Math.round(r), Math.round(c)) - 0.5);
+      const dist = Math.sqrt((r - s.r) ** 2 + (c - s.c) ** 2);
+      const blobR = R * (1 + noise * 0.5);
+      v = Math.max(v, Math.max(0, 1 - dist / blobR));
+    }
+    return Math.min(1, v);
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function cellColor(level) {
+    const h = [220, 252, 231]; // healthy #dcfce7
+    const w = [254, 166,  25]; // watch amber
+    const d = [186,  26,  26]; // danger red
+    let r, g, b;
+    if (level < 0.35) {
+      const t = level / 0.35;
+      r = lerp(h[0], w[0], t); g = lerp(h[1], w[1], t); b = lerp(h[2], w[2], t);
+    } else {
+      const t = (level - 0.35) / 0.65;
+      r = lerp(w[0], d[0], t); g = lerp(w[1], d[1], t); b = lerp(w[2], d[2], t);
+    }
+    return [Math.round(r), Math.round(g), Math.round(b)];
+  }
+
+  let currentDay = 29;
+
+  function draw(day) {
+    currentDay = day;
+    const LABEL_W = 46, LABEL_H = 18;
+    const W = canvas.width, H = canvas.height;
+    const cW = (W - LABEL_W) / COLS;
+    const cH = (H - LABEL_H) / ROWS;
+
+    ctx.fillStyle = '#f0f7f0';
+    ctx.fillRect(0, 0, W, H);
+
+    let infected = 0;
+
+    // Draw cells
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const lv = getLevel(r, c, day);
+        const x = LABEL_W + c * cW, y = LABEL_H + r * cH;
+        if (lv < 0.01) {
+          ctx.fillStyle = '#e4f4e8';
+        } else {
+          const [cr, cg, cb] = cellColor(lv);
+          ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+          if (lv > 0.3) infected++;
+        }
+        ctx.fillRect(x + 0.5, y + 0.5, cW - 1, cH - 1);
+      }
+    }
+
+    // Row aisle separators every 3 rows
+    ctx.fillStyle = 'rgba(0,76,34,0.06)';
+    for (let r = 3; r < ROWS; r += 3) {
+      ctx.fillRect(LABEL_W, LABEL_H + r * cH - 1, W - LABEL_W, 2);
+    }
+
+    // Subtle grid lines
+    ctx.strokeStyle = 'rgba(0,76,34,0.06)';
+    ctx.lineWidth = 0.5;
+    for (let r = 0; r <= ROWS; r++) {
+      const y = LABEL_H + r * cH;
+      ctx.beginPath(); ctx.moveTo(LABEL_W, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    for (let c = 0; c <= COLS; c++) {
+      const x = LABEL_W + c * cW;
+      ctx.beginPath(); ctx.moveTo(x, LABEL_H); ctx.lineTo(x, H); ctx.stroke();
+    }
+
+    // Seed epicentre markers
+    for (const s of SEEDS) {
+      if (getLevel(s.r, s.c, day) > 0.05) {
+        const cx = LABEL_W + s.c * cW + cW / 2;
+        const cy = LABEL_H + s.r * cH + cH / 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.min(cW, cH) * 0.38, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(186,26,26,0.7)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+    }
+
+    // Row labels
+    const fontSize = Math.max(8, Math.min(11, Math.floor(cH * 0.58)));
+    ctx.fillStyle = '#004c22';
+    ctx.font = `600 ${fontSize}px Inter,sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let r = 0; r < ROWS; r++) {
+      ctx.fillText('R' + String(r + 1).padStart(2, '0'), LABEL_W - 3, LABEL_H + r * cH + cH / 2);
+    }
+
+    // Column labels every 6
+    ctx.textAlign = 'center';
+    ctx.font = `${Math.max(7, Math.floor(cW * 0.85))}px Inter,sans-serif`;
+    ctx.fillStyle = '#707a6f';
+    ctx.textBaseline = 'middle';
+    for (let c = 0; c < COLS; c += 6) {
+      ctx.fillText(c, LABEL_W + c * cW + cW * 3, 10);
+    }
+
+    // Update labels
+    const dateEl = document.getElementById('spread-date');
+    if (dateEl) {
+      if (day === 0) dateEl.textContent = 'Day 0 · Baseline';
+      else if (day === DAYS - 1) dateEl.textContent = `Day ${day} · Today`;
+      else dateEl.textContent = `Day ${day}`;
+    }
+    const countEl = document.getElementById('spread-infected-count');
+    if (countEl) countEl.textContent = infected;
+  }
+
+  function syncSize() {
+    const p = canvas.parentElement;
+    const w = p.clientWidth || 800, h = p.clientHeight || 480;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    draw(currentDay);
+  }
+
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(syncSize).observe(canvas.parentElement);
+  syncSize();
+
+  window._spreadDraw = (day) => draw(day);
+
+  let playing = false, playTimer = null;
+  window._spreadTogglePlay = () => {
+    playing = !playing;
+    const btn = document.getElementById('spread-play-btn');
+    if (btn) btn.querySelector('span').textContent = playing ? 'pause' : 'play_arrow';
+    if (playing) {
+      const slider = document.getElementById('spread-slider');
+      let d = parseInt(slider.value) || 0;
+      if (d >= DAYS - 1) d = 0;
+      const step = () => {
+        if (!playing) return;
+        d = Math.min(DAYS - 1, d + 1);
+        slider.value = d;
+        draw(d);
+        if (d < DAYS - 1) playTimer = setTimeout(step, 280);
+        else { playing = false; if (btn) btn.querySelector('span').textContent = 'play_arrow'; }
+      };
+      step();
+    } else {
+      clearTimeout(playTimer);
+    }
+  };
+}
+</script>
+</body>
+</html>
