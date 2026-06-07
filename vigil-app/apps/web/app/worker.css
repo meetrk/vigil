@@ -463,3 +463,8 @@ image-slot {
     padding-bottom: max(26px, env(safe-area-inset-bottom));
   }
 }
+
+@media (max-width: 500px) {
+  body { background: var(--canvas-soft) !important; }
+  .worker-mobile-shell { width: 100%; }
+}
