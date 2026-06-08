@@ -185,7 +185,7 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
   }
 
   return (
-    <>
+    <div className="content-inner">
       {/* Page header */}
       <div className="page-head">
         <div>
@@ -320,6 +320,6 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
           onClose={() => setComposerOpen(false)} onSuccess={handleTaskSuccess} />
       )}
       {toast && <Toast message={toast.message} sub={toast.sub} onDismiss={() => setToast(null)} />}
-    </>
+    </div>
   )
 }
