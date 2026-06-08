@@ -76,10 +76,11 @@ body {
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  background: var(--canvas);  /* override worker.css dark radial-gradient */
+  background: var(--canvas) !important;  /* override worker.css dark radial-gradient */
 }
 
 .shell {
+  width: 100%;
   background: var(--canvas);
 }
 
@@ -104,7 +105,7 @@ body {
 /* ============================================================
    App shell
    ============================================================ */
-.shell { display: flex; height: 100vh; overflow: hidden; }
+.shell { display: flex; width: 100%; height: 100vh; overflow: hidden; }
 
 /* ---------- Sidebar ---------- */
 .sidebar {
