@@ -4,31 +4,61 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 const NAV = [
-  { href: '/dashboard', label: 'Overview', icon: '◉' },
-  { href: '/dashboard/floor-plan', label: 'Floor Plan', icon: '⊞' },
-  { href: '/dashboard/forecast', label: 'Forecast', icon: '📈' },
-  { href: '/dashboard/campaigns', label: 'Campaigns', icon: '✓' },
-  { href: '/dashboard/history', label: 'History', icon: '🕐' },
-  { href: '/dashboard/settings', label: 'Settings', icon: '⚙' },
+  { href: '/dashboard', label: 'Overview', icon: 'overview' },
+  { href: '/dashboard/floor-plan', label: 'Floor Plan', icon: 'floorplan' },
+  { href: '/dashboard/forecast', label: 'Forecast', icon: 'forecast' },
+  { href: '/dashboard/inputs', label: 'Inputs & Pesticides', icon: 'flask' },
+  { href: '/dashboard/campaigns', label: 'Campaigns', icon: 'campaigns' },
+  { href: '/dashboard/history', label: 'Action History', icon: 'history' },
 ]
+
+const ICON_PATHS: Record<string, React.ReactNode> = {
+  overview: <><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></>,
+  floorplan: <><path d="M3 3h18v18H3z"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" opacity=".5"/></>,
+  forecast: <><path d="M3 17l5-5 4 4 8-8"/><path d="M21 8v5h-5"/></>,
+  flask: <><path d="M9 3h6M10 3v6l-4.5 8A2.5 2.5 0 0 0 7.8 21h8.4a2.5 2.5 0 0 0 2.3-4L14 9V3"/><path d="M8 15h8"/></>,
+  campaigns: <><path d="M14 4l6 6"/><path d="M5 21l4-1 9.5-9.5a2.1 2.1 0 0 0-3-3L6 17l-1 4z"/><path d="M8 8l-3.5-1L3 4"/></>,
+  history: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
+  settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 0 1-4 0v-.1A1.6 1.6 0 0 0 6.8 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4 13.9H3.9a2 2 0 0 1 0-4H4a1.6 1.6 0 0 0 1.5-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 11 4V3.9a2 2 0 0 1 4 0V4a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 20 11h.1a2 2 0 0 1 0 4H20a1.6 1.6 0 0 0-1.5 1z"/></>,
+  eye: <><path d="M1 12S5 4 12 4s11 8 11 8-4 8-11 8S1 12 1 12"/><circle cx="12" cy="12" r="3"/></>,
+  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></>,
+  sparkle: <><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></>,
+  search: <><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></>,
+  signout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></>,
+  chevright: <><path d="M9 18l6-6-6-6"/></>,
+}
+
+function Icon({ name, size = 20 }: { name: string; size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      width={size}
+      height={size}
+    >
+      {ICON_PATHS[name]}
+    </svg>
+  )
+}
 
 function Sidebar({ pathname }: { pathname: string }) {
   return (
     <aside className="sidebar">
       <div className="sb-brand">
         <div className="sb-logo">
-          <span style={{ fontSize: 20 }}>🌿</span>
+          <Icon name="eye" size={21} />
         </div>
         <div>
           <div className="sb-brand-name">Vigil</div>
-          <div className="sb-brand-sub">Pest Detection</div>
+          <div className="sb-brand-sub">Hofgut Grünwald</div>
         </div>
       </div>
 
-      <div className="sb-divider" />
-
       <nav className="sb-nav">
-        <div className="sb-section-label">Navigation</div>
         {NAV.map((item) => {
           const active =
             item.href === '/dashboard'
@@ -41,68 +71,57 @@ function Sidebar({ pathname }: { pathname: string }) {
               className={`sb-item${active ? ' active' : ''}`}
               style={{ textDecoration: 'none' }}
             >
-              <span style={{ fontSize: 16, width: 19, textAlign: 'center' }}>
-                {item.icon}
-              </span>
+              <Icon name={item.icon} size={18} />
               {item.label}
             </Link>
           )
         })}
+
+        <div className="sb-divider" />
+
+        <Link
+          href="/dashboard/settings"
+          className={`sb-item${pathname.startsWith('/dashboard/settings') ? ' active' : ''}`}
+          style={{ textDecoration: 'none' }}
+        >
+          <Icon name="settings" size={18} />
+          Settings
+        </Link>
       </nav>
 
       <div className="sb-foot">
-        <div className="sb-online">
-          <span className="dot" />
-          <span>Greenhouse Demo Farm</span>
-          <span className="badge-live" style={{ marginLeft: 'auto' }}>
-            <span className="dot" />
-            Live
-          </span>
+        <div className="sb-signout">
+          <Icon name="signout" size={16} />
+          Sign out
         </div>
       </div>
     </aside>
   )
 }
 
-function Topbar({ pathname }: { pathname: string }) {
-  const segment = pathname.split('/')[2] ?? 'overview'
-  const titles: Record<string, string> = {
-    overview: 'Overview',
-    'floor-plan': 'Floor Plan',
-    forecast: 'Forecast',
-    campaigns: 'Campaigns',
-    history: 'Action History',
-    settings: 'Settings',
-  }
-  const title = titles[segment] ?? 'Overview'
-
+function Topbar() {
   return (
     <header className="topbar">
-      <div className="tb-crumb">
-        <span className="page">{title}</span>
-        <span className="ctx">Greenhouse A · Summer 2025</span>
+      <div className="tb-search">
+        <Icon name="search" size={18} />
+        <input placeholder="Search rows, pests, tasks…" />
       </div>
       <div className="tb-right">
-        <button className="tb-icon-btn" title="Notifications">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-          </svg>
-          <span className="tb-badge">3</span>
+        <button className="tb-icon-btn" title="AI Assistant">
+          <Icon name="sparkle" size={18} />
         </button>
+        <button className="tb-icon-btn" title="Notifications">
+          <Icon name="bell" size={18} />
+          <span className="tb-badge"></span>
+        </button>
+        <div className="tb-sep"></div>
         <div className="tb-user">
-          <div className="tb-avatar">FL</div>
+          <div className="tb-avatar">LE</div>
           <div>
-            <div className="nm">Farm Leader</div>
-            <div className="rl">Leader</div>
+            <div className="nm">Leader</div>
+            <div className="rl">Head agronomist</div>
           </div>
+          <span className="chev"><Icon name="chevright" size={16} /></span>
         </div>
       </div>
     </header>
@@ -120,13 +139,12 @@ export default function DashboardLayout({
     <div className="shell">
       <Sidebar pathname={pathname} />
       <div className="main">
-        <Topbar pathname={pathname} />
+        <Topbar />
         <div className="content">
           <div className="content-inner">{children}</div>
         </div>
       </div>
 
-      {/* Small-screen guard */}
       <div className="too-small">
         <span style={{ fontSize: 48 }}>🖥</span>
         <p style={{ fontWeight: 700, fontSize: 18 }}>
