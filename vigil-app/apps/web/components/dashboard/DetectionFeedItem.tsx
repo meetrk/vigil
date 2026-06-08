@@ -1,12 +1,13 @@
 'use client'
 
+import { useState, useEffect } from 'react'
 import type { Detection } from '@vigil/types'
 import { RiskPill } from './RiskPill'
 
 type Severity = 'low' | 'medium' | 'high'
 
-function timeAgo(ts: string): string {
-  const diff = Date.now() - new Date(ts).getTime()
+function timeAgo(ts: string, now: number): string {
+  const diff = now - new Date(ts).getTime()
   const mins = Math.floor(diff / 60000)
   if (mins < 1) return 'just now'
   if (mins < 60) return `${mins} min ago`
@@ -16,12 +17,7 @@ function timeAgo(ts: string): string {
 }
 
 function initials(name: string): string {
-  return name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
+  return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
 }
 
 interface DetectionFeedItemProps {
@@ -31,18 +27,17 @@ interface DetectionFeedItemProps {
   onClick?: () => void
 }
 
-export function DetectionFeedItem({
-  detection,
-  zoneLabel,
-  fresh,
-  onClick,
-}: DetectionFeedItemProps) {
+export function DetectionFeedItem({ detection, zoneLabel, fresh, onClick }: DetectionFeedItemProps) {
+  const [now, setNow] = useState<number>(0)
+
+  useEffect(() => {
+    setNow(Date.now())
+    const iv = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(iv)
+  }, [])
+
   return (
-    <div
-      className={'feed-item' + (fresh ? ' fresh' : '')}
-      onClick={onClick}
-      style={{ cursor: onClick ? 'pointer' : 'default' }}
-    >
+    <div className={'feed-item' + (fresh ? ' fresh' : '')} onClick={onClick} style={{ cursor: onClick ? 'pointer' : 'default' }}>
       <div className="feed-top">
         <RiskPill severity={detection.severity as Severity} dot />
         <span className="feed-species">{detection.species}</span>
@@ -50,7 +45,7 @@ export function DetectionFeedItem({
       <div className="feed-meta">
         {zoneLabel && <span>{zoneLabel}</span>}
         {zoneLabel && <span className="sep" />}
-        <span>{timeAgo(detection.ts)}</span>
+        <span suppressHydrationWarning>{now > 0 ? timeAgo(detection.ts, now) : '—'}</span>
       </div>
       <div className="feed-worker">
         <span className="mini-avatar">{initials(detection.confirmed_by)}</span>
