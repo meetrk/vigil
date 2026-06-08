@@ -31,7 +31,7 @@ export default function SettingsPage() {
   const [toggles, setToggles]     = useState(NOTIF_TOGGLES.map(([, v]) => v))
 
   return (
-    <div>
+    <div className="content-inner">
       <div className="page-head">
         <div>
           <div className="page-title">Settings</div>

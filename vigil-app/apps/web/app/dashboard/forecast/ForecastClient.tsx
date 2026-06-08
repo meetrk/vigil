@@ -122,7 +122,7 @@ export function ForecastClient({
   }
 
   return (
-    <div>
+    <div className="content-inner">
       <div className="page-head">
         <div>
           <div className="page-title">Forecast</div>

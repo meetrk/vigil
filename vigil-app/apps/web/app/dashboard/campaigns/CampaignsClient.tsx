@@ -136,7 +136,7 @@ export function CampaignsClient({ zones, tasks: _tasks }: CampaignsClientProps) 
   const [toast, setToast] = useState<string | null>(null)
 
   return (
-    <div>
+    <div className="content-inner">
       <div className="page-head">
         <div>
           <div className="page-title">Campaigns</div>

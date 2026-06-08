@@ -182,6 +182,13 @@ body {
 .content { flex: 1; overflow-y: auto; padding: 26px 28px 40px; position: relative; background: var(--canvas); }
 .content-inner { max-width: 1320px; margin: 0 auto; }
 
+/* Page transition — smooth fade+lift on every route change */
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.content > * { animation: pageIn .22s cubic-bezier(.2,.8,.2,1) both; }
+
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 22px; }
 .page-title { font-family: var(--font-display); font-weight: 800; font-size: 30px; letter-spacing: -0.025em; line-height: 1.05; }
 .page-sub { font-size: 14px; color: var(--body); margin-top: 7px; }
