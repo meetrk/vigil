@@ -141,7 +141,7 @@ export default function DashboardLayout({
       <div className="main">
         <Topbar />
         <div className="content">
-          <div className="content-inner">{children}</div>
+          {children}
         </div>
       </div>
 

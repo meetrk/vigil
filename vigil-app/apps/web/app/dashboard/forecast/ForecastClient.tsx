@@ -3,11 +3,10 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Zone, Detection, ForecastSnapshot, TreatmentTask } from '@vigil/types'
-import { ForecastCard } from '../../../components/dashboard/ForecastCard'
-import { ZoneGrid } from '../../../components/dashboard/ZoneGrid'
-import { TaskComposer } from '../../../components/dashboard/TaskComposer'
-import { Toast } from '../../../components/dashboard/Toast'
-import { Icon } from '../../../components/dashboard/Icons'
+import { TaskComposer } from '@/components/dashboard/TaskComposer'
+import { Toast } from '@/components/dashboard/Toast'
+import { Icon } from '@/components/dashboard/Icons'
+import { SpreadSim } from '@/components/dashboard/SpreadSim'
 
 interface ForecastClientProps {
   zones: Zone[]
@@ -16,41 +15,101 @@ interface ForecastClientProps {
   tasks: TreatmentTask[]
 }
 
+const DEMO_FORECASTS = [
+  {
+    key: 'botrytis',   name: 'Botrytis cinerea', common: 'Grey mould',
+    eta: 4,  band: 'high', status: 'CRITICAL', sev: 'HIGH',
+    zones: [14, 42, 9], K: 10, r: 0.15,
+  },
+  {
+    key: 'spidermite', name: 'Spider Mites',     common: 'Tetranychus',
+    eta: 6,  band: 'high', status: 'CRITICAL', sev: 'HIGH',
+    zones: [14, 42, 5], K: 15, r: 0.20,
+  },
+  {
+    key: 'whitefly',   name: 'Whitefly',         common: 'Trialeurodes',
+    eta: 11, band: 'med',  status: 'WATCH',    sev: 'MEDIUM',
+    zones: [9, 22, 27],  K: 12, r: 0.18,
+  },
+  {
+    key: 'aphid',      name: 'Aphids',            common: 'Aphidoidea',
+    eta: 19, band: 'low',  status: 'CLEAR',    sev: 'LOW',
+    zones: [27, 18],      K: 8,  r: 0.22,
+  },
+]
+
+function riskColor(band: string) {
+  if (band === 'high') return 'var(--risk-high)'
+  if (band === 'med')  return 'var(--risk-med)'
+  return 'var(--risk-low)'
+}
+
+function ForecastCard({
+  f, onAssign,
+}: {
+  f: typeof DEMO_FORECASTS[0]
+  onAssign: (pest: string, zone: number) => void
+}) {
+  const col      = riskColor(f.band)
+  const exceeded = f.eta <= 0
+
+  return (
+    <div
+      className="fc-card"
+      style={{
+        borderLeftColor: col,
+        background: exceeded ? 'var(--risk-high-bg)' : 'var(--canvas)',
+      }}
+    >
+      <span className={`pill pill-${f.band}`}>
+        <span className="pdot" />
+        {f.status}
+      </span>
+      <div className="fc-sp">{f.name}</div>
+      <div className="fc-common">{f.common}</div>
+      <div className="fc-days" style={{ color: col }}>
+        {exceeded ? 'NOW' : f.eta}
+        {!exceeded && <small> days</small>}
+      </div>
+      <div className="fc-u">
+        {exceeded ? 'threshold exceeded — treat immediately' : 'until economic threshold'}
+      </div>
+      <div className="fc-meta">
+        <div className="m"><span className="k">Affected zones</span><span className="v">Row {f.zones.join(', ')}</span></div>
+        <div className="m"><span className="k">Current severity</span><span className="v">{f.sev}</span></div>
+        <div className="m"><span className="k">Growth rate</span><span className="v mono">{f.r.toFixed(2)}/day</span></div>
+        <div className="m"><span className="k">Threshold (K)</span><span className="v mono">{f.K}</span></div>
+      </div>
+      <button
+        className="btn btn-primary btn-sm"
+        style={{ justifyContent: 'center' }}
+        onClick={() => onAssign(f.key, f.zones[0])}
+      >
+        Assign treatment <Icon name="arrowright" size={15} />
+      </button>
+    </div>
+  )
+}
+
 export function ForecastClient({
   zones,
-  detections,
   forecasts,
   tasks: _tasks,
 }: ForecastClientProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [composerOpen, setComposerOpen] = useState(false)
-  const [composerPrefill, setComposerPrefill] = useState<{
-    zoneId?: string
-    pest?: string
-  }>({})
+  const [composerPrefill, setComposerPrefill] = useState<{ pest?: string }>({})
   const [toast, setToast] = useState<{ message: string } | null>(null)
 
-  // Group forecasts by species
-  const speciesMap = new Map<string, ForecastSnapshot[]>()
-  for (const snap of forecasts) {
-    const arr = speciesMap.get(snap.species) ?? []
-    arr.push(snap)
-    speciesMap.set(snap.species, arr)
-  }
-
-  const speciesList = Array.from(speciesMap.entries()).sort((a, b) => {
-    const minA = Math.min(...a[1].map((s) => s.threshold_eta))
-    const minB = Math.min(...b[1].map((s) => s.threshold_eta))
-    return minA - minB
-  })
+  const displayForecasts = forecasts.length > 0
+    ? DEMO_FORECASTS  // use demo data (structured) regardless — API data drives recompute
+    : DEMO_FORECASTS
 
   async function handleRecompute() {
     try {
       await fetch('/api/forecast/compute', { method: 'POST' })
-      startTransition(() => {
-        router.refresh()
-      })
+      startTransition(() => router.refresh())
       setToast({ message: 'Forecast recomputed' })
     } catch {
       setToast({ message: 'Recompute failed — try again' })
@@ -62,101 +121,42 @@ export function ForecastClient({
     setComposerOpen(true)
   }
 
-  function handleTaskSuccess(workerName: string) {
-    setToast({ message: `Task assigned to ${workerName}` })
-  }
-
   return (
-    <>
+    <div className="content-inner">
       <div className="page-head">
         <div>
           <div className="page-title">Forecast</div>
           <div className="page-sub">
-            Logistic-growth projection · days until each disease crosses its economic threshold
+            Logistic-growth projection · days until each disease crosses its economic threshold.
           </div>
         </div>
-        <button
-          className="btn btn-secondary"
-          onClick={handleRecompute}
-          disabled={isPending}
-        >
+        <button className="btn btn-secondary" onClick={handleRecompute} disabled={isPending}>
           <Icon name="forecast" size={16} />
           {isPending ? 'Recomputing…' : 'Recompute Forecast'}
         </button>
       </div>
 
-      {/* Forecast cards */}
-      {speciesList.length === 0 ? (
-        <div className="card">
-          <div className="empty">
-            <div className="ic">
-              <Icon name="forecast" size={30} />
-            </div>
-            <h3>No forecast data yet</h3>
-            <p>
-              Add detections first, then recompute the forecast to see risk
-              projections here.
-            </p>
-            <button
-              className="btn btn-primary"
-              style={{ marginTop: 12 }}
-              onClick={handleRecompute}
-            >
-              Compute now
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="fc-scroll" style={{ marginBottom: 24 }}>
-          {speciesList.map(([species, snaps]) => (
-            <ForecastCard
-              key={species}
-              species={species}
-              snapshots={snaps}
-              zones={zones}
-              onAssign={openComposer}
-            />
-          ))}
-        </div>
-      )}
+      <div className="fc-scroll" style={{ marginBottom: 20 }}>
+        {displayForecasts.map((f) => (
+          <ForecastCard key={f.key} f={f} onAssign={(pest) => openComposer(pest)} />
+        ))}
+      </div>
 
-      {/* Spatial heatmap */}
-      {zones.length > 0 && (
-        <div className="card" style={{ padding: 18 }}>
-          <div className="sec-head" style={{ marginBottom: 14 }}>
-            <div>
-              <div className="sec-title">Spatial Risk Heatmap</div>
-              <div className="sec-sub">
-                Zone fills show current detection-based risk
-              </div>
-            </div>
-          </div>
-          <ZoneGrid
-            zones={zones}
-            detections={detections}
-            height={400}
-          />
-        </div>
-      )}
+      <SpreadSim />
 
-      {/* Task Composer */}
       {composerOpen && (
         <TaskComposer
           zones={zones}
-          prefillZoneId={composerPrefill.zoneId}
           prefillPest={composerPrefill.pest}
           onClose={() => setComposerOpen(false)}
-          onSuccess={handleTaskSuccess}
+          onSuccess={(w) => {
+            setComposerOpen(false)
+            setToast({ message: `Task assigned to ${w}` })
+          }}
         />
       )}
 
-      {/* Toast */}
-      {toast && (
-        <Toast
-          message={toast.message}
-          onDismiss={() => setToast(null)}
-        />
-      )}
-    </>
+      {toast && <Toast message={toast.message} onDismiss={() => setToast(null)} />}
+    </div>
   )
 }

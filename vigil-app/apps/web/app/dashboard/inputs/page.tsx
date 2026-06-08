@@ -80,7 +80,7 @@ export default function InputsPage() {
   const nearLimit = PESTICIDES.filter(p => p.pctLimit >= 75)
 
   return (
-    <>
+    <div className="content-inner">
       <div className="page-head">
         <div>
           <div className="page-title">Inputs &amp; Pesticides</div>
@@ -214,6 +214,6 @@ export default function InputsPage() {
           <button className="btn btn-primary"><Icon name="users" size={16} /> Ask an Expert</button>
         </div>
       </div>
-    </>
+    </div>
   )
 }
