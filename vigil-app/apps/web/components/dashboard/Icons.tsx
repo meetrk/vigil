@@ -140,6 +140,68 @@ export function Icon({ name, size = 20 }: IconProps) {
         <path d="M16 17l5-5-5-5M21 12H9" />
       </>
     ),
+    eye: (
+      <>
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" />
+        <circle cx="12" cy="12" r="3" />
+      </>
+    ),
+    chevright: <path d="M9 18l6-6-6-6" />,
+    sparkle: (
+      <>
+        <path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z" />
+        <path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" />
+      </>
+    ),
+    flask: (
+      <>
+        <path d="M9 3h6M10 3v6l-4.5 8A2.5 2.5 0 0 0 7.8 21h8.4a2.5 2.5 0 0 0 2.3-4L14 9V3" />
+        <path d="M8 15h8" />
+      </>
+    ),
+    spray: (
+      <>
+        <path d="M9 3h4v4H9z" />
+        <path d="M9 7v14h4V7" />
+        <path d="M15 4h2M15 7h3M17 10h2" />
+      </>
+    ),
+    droplet: <path d="M12 2.7l5.5 6.6a7 7 0 1 1-11 0z" />,
+    zap: <path d="M13 2L3 14h7l-1 8 10-12h-7z" />,
+    mic: (
+      <>
+        <rect x="9" y="2" width="6" height="12" rx="3" />
+        <path d="M5 10a7 7 0 0 0 14 0M12 17v4" />
+      </>
+    ),
+    play: <path d="M6 4l14 8-14 8z" />,
+    pause: (
+      <>
+        <rect x="6" y="4" width="4" height="16" rx="1" />
+        <rect x="14" y="4" width="4" height="16" rx="1" />
+      </>
+    ),
+    coin: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M15 9.5a3 3 0 0 0-3-1.5c-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 1 3 2-1.3 2-3 2a3 3 0 0 1-3-1.5" />
+        <path d="M12 6.5v11" />
+      </>
+    ),
+    sliders: <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6" />,
+    target: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="5" />
+        <circle cx="12" cy="12" r="1" />
+      </>
+    ),
+    leaf: (
+      <>
+        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8a7 7 0 0 1-7 7h-3z" />
+        <path d="M2 21c0-3 1.85-5.36 5.08-6" />
+      </>
+    ),
   }
 
   return <svg {...P}>{paths[name] ?? null}</svg>

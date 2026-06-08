@@ -8,6 +8,7 @@ interface StatCardProps {
   total?: number
   deltaLabel?: string
   deltaDir?: 'up' | 'down' | 'flat'
+  good?: boolean
   icon: string
   iconBg: string
   iconColor: string
@@ -19,13 +20,15 @@ export function StatCard({
   total,
   deltaLabel,
   deltaDir = 'flat',
+  good,
   icon,
   iconBg,
   iconColor,
 }: StatCardProps) {
+  const deltaCls = `delta delta-${deltaDir}${good === false ? ' bad' : good === true ? ' good' : ''}`
   return (
     <div className="card stat-card">
-      <div className="label">{label}</div>
+      <div className="label">{label} <span className="info-i">i</span></div>
       <div className="icon" style={{ background: iconBg, color: iconColor }}>
         <Icon name={icon} size={18} />
       </div>
@@ -34,7 +37,7 @@ export function StatCard({
         {total != null && <small>/{total}</small>}
       </div>
       {deltaLabel && (
-        <div className={`delta delta-${deltaDir}`}>
+        <div className={deltaCls}>
           {deltaDir === 'up' && <Icon name="arrowup" size={13} />}
           {deltaDir === 'down' && <Icon name="arrowdown" size={13} />}
           {deltaLabel}
