@@ -45,11 +45,7 @@ export default function SettingsPage() {
           {TABS.map(([k, lbl]) => (
             <button
               key={k}
-              className={'sb-item' + (tab === k ? ' active' : '')}
-              style={{
-                color:      tab === k ? 'var(--ink)'        : 'var(--body)',
-                background: tab === k ? 'var(--canvas-soft)' : 'transparent',
-              }}
+              className={'settings-tab' + (tab === k ? ' active' : '')}
               onClick={() => setTab(k)}
             >
               {lbl}

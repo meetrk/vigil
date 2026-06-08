@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, useEffect, useMemo } from 'react'
+import { useRef, useState, useEffect, useLayoutEffect, useMemo } from 'react'
 import { Icon } from './Icons'
 
 const SPREAD_STOPS: [number, [number, number, number]][] = [
@@ -68,7 +68,7 @@ export function SpreadSim() {
   const noise  = useMemo(() => genNoise(SPREAD_ROWS, SPREAD_COLS, 1), [])
   const rnoise = useMemo(() => genNoise(SPREAD_ROWS, SPREAD_COLS, 5), [])
 
-  const [w, setW]           = useState(1080)
+  const [w, setW]           = useState(0)
   const [day, setDay]       = useState(8)
   const [playing, setPlaying] = useState(false)
   const [scale, setScale]   = useState(1)
@@ -93,7 +93,7 @@ export function SpreadSim() {
     return Math.max(0, Math.min(1, blob > 0.04 ? blob + baseline * 0.35 : baseline))
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
     const ro = new ResizeObserver(() => setW(el.clientWidth))

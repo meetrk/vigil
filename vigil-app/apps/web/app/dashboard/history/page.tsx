@@ -122,7 +122,51 @@ export default function HistoryPage() {
         </button>
       </div>
 
-      <div className="filterbar" style={{ marginBottom: 16 }}>
+      {/* Summary stat cards */}
+      <div className="stat-row" style={{ marginBottom: 16 }}>
+        <div className="card stat-card">
+          <div className="label">Total Treatments</div>
+          <div className="icon" style={{ background: 'var(--primary-soft)', color: 'var(--primary-700)' }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" width="20" height="20">
+              <path d="M9 3h6M10 3v6l-4.5 8A2.5 2.5 0 0 0 7.8 21h8.4a2.5 2.5 0 0 0 2.3-4L14 9V3"/><path d="M8 15h8"/>
+            </svg>
+          </div>
+          <div className="value">{DEMO_HISTORY.length}</div>
+          <div className="delta delta-flat">logged this week</div>
+        </div>
+        <div className="card stat-card">
+          <div className="label">Workers Active</div>
+          <div className="icon" style={{ background: '#f0ecfb', color: '#8b5cf6' }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" width="20" height="20">
+              <circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M17 5a3.5 3.5 0 0 1 0 7M22 21c0-3-1.5-5-4-5.7"/>
+            </svg>
+          </div>
+          <div className="value">{WORKERS.length}</div>
+          <div className="delta delta-flat">3 on shift today</div>
+        </div>
+        <div className="card stat-card">
+          <div className="label">Follow-ups Due</div>
+          <div className="icon" style={{ background: 'var(--risk-med-bg)', color: 'var(--risk-med)' }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" width="20" height="20">
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+            </svg>
+          </div>
+          <div className="value">{DEMO_HISTORY.filter(h => h.status === 'followup').length}</div>
+          <div className="delta delta-up bad">Row 42 overdue</div>
+        </div>
+        <div className="card stat-card">
+          <div className="label">Last Action</div>
+          <div className="icon" style={{ background: 'var(--risk-low-bg)', color: 'var(--risk-low)' }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" width="20" height="20">
+              <path d="M20 6L9 17l-5-5"/>
+            </svg>
+          </div>
+          <div className="value" style={{ fontSize: 16, lineHeight: 1.3, marginTop: 2 }}>32 min</div>
+          <div className="delta delta-down good">Fungicide · Row 14</div>
+        </div>
+      </div>
+
+            <div className="filterbar" style={{ marginBottom: 16 }}>
         <select className="filter-select" value={filters.range} onChange={(e) => setFilters({ ...filters, range: e.target.value })}>
           <option value="all">All dates</option>
           <option value="today">Today</option>

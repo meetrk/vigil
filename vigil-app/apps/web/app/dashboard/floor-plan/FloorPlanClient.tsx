@@ -123,7 +123,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
         <div className="card" style={{ padding: 16 }}>
           <div
             className="map-wrap"
-            style={{ height: 560, position: 'relative', background: 'var(--map-bg)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}
+            style={{ aspectRatio: '16/9', position: 'relative', background: 'var(--map-bg)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}
           >
             <div className="map-grid-bg" />
             {zones.map((z) => {
