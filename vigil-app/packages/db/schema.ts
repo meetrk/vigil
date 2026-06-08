@@ -93,6 +93,11 @@ export const treatment_logs = pgTable('treatment_logs', {
     .references(() => zones.id),
   photo_url: text('photo_url'),
   ts: timestamp('ts').defaultNow().notNull(),
+  // P3 compliance fields (EU Regulation 2023/564)
+  product_name: text('product_name'),
+  dose: text('dose'),
+  eppo_code: text('eppo_code'),
+  bbch_stage: text('bbch_stage'),
 })
 
 export const forecast_snapshots = pgTable('forecast_snapshots', {
