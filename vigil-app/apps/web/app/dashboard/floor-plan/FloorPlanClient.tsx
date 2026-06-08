@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@vigil/types'
 import { ZoneGrid } from '../../../components/dashboard/ZoneGrid'
 import { ZoneDetailPanel } from '../../../components/dashboard/ZoneDetailPanel'
@@ -52,6 +52,9 @@ export function FloorPlanClient({
   })
   const [toast, setToast] = useState<{ message: string } | null>(null)
   const [dragOver, setDragOver] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Sort zones by risk for the list
   const zonesSorted = [...zones].sort((a, b) => {
@@ -73,6 +76,29 @@ export function FloorPlanClient({
 
   function handleTaskSuccess(workerName: string) {
     setToast({ message: `Task assigned to ${workerName}` })
+  }
+
+  async function uploadFloorPlan(file: File) {
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Please upload a JPG or PNG image.')
+      return
+    }
+    setUploading(true)
+    setUploadError(null)
+    try {
+      const form = new FormData()
+      form.append('image', file)
+      const res = await fetch('/api/floor-plan/upload', { method: 'POST', body: form })
+      if (!res.ok) throw new Error('Upload failed')
+      const data = await res.json() as { floorPlanId: string; zones: unknown[] }
+      setToast({ message: `Floor plan uploaded · ${data.zones.length} zones extracted` })
+      // Reload page to show new zones
+      window.location.reload()
+    } catch {
+      setUploadError('Upload failed. Please try again.')
+    } finally {
+      setUploading(false)
+    }
   }
 
   return (
@@ -124,7 +150,10 @@ export function FloorPlanClient({
             onDrop={(e) => {
               e.preventDefault()
               setDragOver(false)
+              const file = e.dataTransfer.files?.[0]
+              if (file) uploadFloorPlan(file)
             }}
+            onClick={() => fileInputRef.current?.click()}
           >
             <div className="dz-ic" style={{ width: 42, height: 42 }}>
               <Icon name="upload" size={20} />
@@ -136,11 +165,21 @@ export function FloorPlanClient({
                 fontSize: 14,
               }}
             >
-              Upload floor plan image
+              {uploading ? 'Extracting zones…' : 'Upload floor plan image'}
             </div>
             <p style={{ fontSize: 12, color: 'var(--mute)' }}>
-              JPG or PNG · overhead angle
+              {uploadError ?? 'JPG or PNG · overhead angle'}
             </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) uploadFloorPlan(file)
+              }}
+            />
           </div>
 
           {/* Layer toggles */}

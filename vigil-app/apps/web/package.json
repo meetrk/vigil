@@ -7,9 +7,12 @@
     "start": "next start"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^3.0.81",
+    "@vercel/blob": "^2.4.0",
     "@vigil/api": "*",
     "@vigil/db": "*",
     "@vigil/types": "*",
+    "ai": "^6.0.197",
     "jsqr": "^1.4.0",
     "next": "15",
     "react": "^19",
