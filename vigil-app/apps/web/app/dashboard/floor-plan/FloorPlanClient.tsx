@@ -7,15 +7,13 @@ import { TaskComposer } from '@/components/dashboard/TaskComposer'
 import { Toast } from '@/components/dashboard/Toast'
 import { Icon } from '@/components/dashboard/Icons'
 
-// Demo 7×6 zone grid shown when no floor plan has been uploaded yet
 function buildDemoZones(): Zone[] {
   const COLS = 7, ROWS = 6
   const zones: Zone[] = []
-  const RISK: Record<number, number> = { 42: 87, 14: 78, 9: 61, 27: 54, 31: 47, 5: 41, 22: 34, 18: 28 }
   for (let i = 0; i < COLS * ROWS; i++) {
     const num = i + 1
     const col = i % COLS, row = Math.floor(i / COLS)
-    const padX = 5, padY = 8, gapX = 1.6, gapY = 2.4
+    const padX = 3, padY = 4, gapX = 1.2, gapY = 2
     const w = (100 - padX * 2 - gapX * (COLS - 1)) / COLS
     const h = (100 - padY * 2 - gapY * (ROWS - 1)) / ROWS
     zones.push({
@@ -35,23 +33,20 @@ function buildDemoZones(): Zone[] {
 const DEMO_RISK: Record<string, number> = {
   z42: 87, z14: 78, z9: 61, z27: 54, z31: 47, z5: 41, z22: 34, z18: 28,
 }
-
 function demoRisk(zoneId: string): number {
-  return DEMO_RISK[zoneId] ?? (5 + ((parseInt(zoneId.replace('z', '')) * 37) % 19))
+  return DEMO_RISK[zoneId] ?? (5 + ((parseInt(zoneId.replace('z', '')) * 37) % 22))
 }
-
 function riskBand(score: number): 'high' | 'med' | 'low' {
   return score >= 70 ? 'high' : score >= 40 ? 'med' : 'low'
 }
-
-function riskColor(band: 'high' | 'med' | 'low'): string {
-  return band === 'high' ? 'rgba(239,68,68,0.18)'
-       : band === 'med'  ? 'rgba(245,158,11,0.18)'
-                         : 'rgba(22,163,74,0.15)'
+function riskFill(band: 'high' | 'med' | 'low'): string {
+  return band === 'high' ? 'rgba(239,68,68,0.14)' : band === 'med' ? 'rgba(245,158,11,0.14)' : 'rgba(22,163,74,0.12)'
 }
-
-function riskLabel(band: 'high' | 'med' | 'low'): string {
+function riskBorder(band: 'high' | 'med' | 'low'): string {
   return band === 'high' ? '#ef4444' : band === 'med' ? '#f59e0b' : '#22c55e'
+}
+function riskTextColor(band: 'high' | 'med' | 'low'): string {
+  return band === 'high' ? '#ef4444' : band === 'med' ? '#d97706' : '#16a34a'
 }
 
 interface FloorPlanClientProps {
@@ -62,21 +57,22 @@ interface FloorPlanClientProps {
 }
 
 export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: FloorPlanClientProps) {
-  const demoMode  = dbZones.length === 0
-  const zones     = demoMode ? buildDemoZones() : dbZones
+  const demoMode = dbZones.length === 0
+  const zones    = demoMode ? buildDemoZones() : dbZones
 
-  const [selectedZone, setSelectedZone] = useState<Zone | null>(null)
-  const [composerOpen, setComposerOpen] = useState(false)
+  const [selectedZone, setSelectedZone]   = useState<Zone | null>(null)
+  const [composerOpen, setComposerOpen]   = useState(false)
   const [composerPrefill, setComposerPrefill] = useState<{ zoneId?: string; pest?: string }>({})
   const [layers, setLayers]   = useState({ detections: true, treatments: true })
   const [toast, setToast]     = useState<{ message: string } | null>(null)
   const [dragOver, setDragOver]   = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const [zoom, setZoom]       = useState(1)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const mapRef       = useRef<HTMLDivElement>(null)
 
-  // Sort zones by risk (highest first)
-  const zonesSorted = [...zones].sort((a, b) => demoRisk(b.id) - demoRisk(a.id))
+  const zonesSorted  = [...zones].sort((a, b) => demoRisk(b.id) - demoRisk(a.id))
   const flaggedCount = zones.filter((z) => demoRisk(z.id) >= 40).length
 
   function openComposer(prefill: { zoneId?: string; pest?: string }) {
@@ -105,6 +101,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
 
   return (
     <div className="content-inner">
+      {/* Page header */}
       <div className="page-head">
         <div>
           <div className="page-title">Floor Plan</div>
@@ -118,109 +115,210 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
         </button>
       </div>
 
-      <div className="row-70-30">
-        {/* Heatmap */}
-        <div className="card" style={{ padding: 16 }}>
+      {/* Full-width map card */}
+      <div className="card" style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
+        {/* Map toolbar */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px',
+          borderBottom: '1px solid var(--border)', background: 'var(--canvas)',
+        }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
+            Greenhouse A
+          </span>
+          <div style={{ flex: 1 }} />
+          {/* Layer toggles */}
+          {(['detections', 'treatments'] as const).map((key) => (
+            <button
+              key={key}
+              onClick={() => setLayers((l) => ({ ...l, [key]: !l[key] }))}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6,
+                padding: '6px 12px', borderRadius: 'var(--r-pill)',
+                border: '1px solid var(--border)',
+                background: layers[key] ? 'var(--ink-deep)' : 'var(--canvas)',
+                color: layers[key] ? 'var(--primary)' : 'var(--body)',
+                fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
+                transition: 'all .14s',
+              }}
+            >
+              <span style={{
+                width: 7, height: 7, borderRadius: 99,
+                background: layers[key] ? 'var(--primary)' : 'var(--border-strong)',
+              }} />
+              {key === 'detections' ? 'Detections' : 'Treatments'}
+            </button>
+          ))}
+          {/* Zoom controls */}
+          <div style={{ display: 'flex', gap: 4, marginLeft: 4 }}>
+            <button
+              className="tb-icon-btn"
+              onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))}
+              title="Zoom out"
+              style={{ width: 32, height: 32, fontSize: 17, fontWeight: 700 }}
+            >−</button>
+            <span style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              width: 44, fontSize: 12.5, fontWeight: 700, color: 'var(--body)',
+              fontFamily: 'var(--font-mono, monospace)',
+            }}>
+              {Math.round(zoom * 100)}%
+            </span>
+            <button
+              className="tb-icon-btn"
+              onClick={() => setZoom((z) => Math.min(2.5, +(z + 0.2).toFixed(1)))}
+              title="Zoom in"
+              style={{ width: 32, height: 32, fontSize: 17, fontWeight: 700 }}
+            >+</button>
+            <button
+              className="tb-icon-btn"
+              onClick={() => setZoom(1)}
+              title="Reset zoom"
+              style={{ width: 32, height: 32, fontSize: 11, fontWeight: 700 }}
+            >1×</button>
+          </div>
+        </div>
+
+        {/* Scrollable map area */}
+        <div
+          ref={mapRef}
+          style={{
+            overflow: 'auto', background: 'var(--map-bg)',
+            cursor: 'default', position: 'relative',
+          }}
+        >
+          {/* Inner map that scales with zoom */}
           <div
-            className="map-wrap"
-            style={{ aspectRatio: '16/9', position: 'relative', background: 'var(--map-bg)', borderRadius: 'var(--r-lg)', overflow: 'hidden' }}
+            style={{
+              position: 'relative',
+              width: `${zoom * 100}%`,
+              aspectRatio: '16 / 7',
+              minWidth: '100%',
+              backgroundImage: 'linear-gradient(rgba(0,0,0,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.055) 1px, transparent 1px)',
+              backgroundSize: '28px 28px',
+            }}
           >
-            <div className="map-grid-bg" />
+            {/* Zones */}
             {zones.map((z) => {
-              if (!z.x) return null
-              const score = demoRisk(z.id)
-              const band  = riskBand(score)
-              const fill  = riskColor(band)
-              const isSelected = selectedZone?.id === z.id
+              if (z.x == null) return null
+              const score  = demoRisk(z.id)
+              const band   = riskBand(score)
+              const isSel  = selectedZone?.id === z.id
               return (
                 <div
                   key={z.id}
-                  className={'map-zone' + (isSelected ? ' sel' : '')}
+                  onClick={() => setSelectedZone(isSel ? null : z)}
                   style={{
+                    position: 'absolute',
                     left: z.x + '%', top: z.y + '%',
                     width: (z.w ?? 12) + '%', height: (z.h ?? 14) + '%',
-                    background: fill,
-                    border: `1.5px solid ${riskLabel(band)}`,
+                    background: riskFill(band),
+                    border: `1.5px solid ${riskBorder(band)}`,
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    boxShadow: isSel ? `0 0 0 2px var(--ink-deep), 0 4px 12px rgba(0,0,0,0.12)` : '0 1px 3px rgba(0,0,0,0.06)',
+                    transition: 'box-shadow .14s, transform .12s',
+                    transform: isSel ? 'scale(1.03)' : undefined,
+                    zIndex: isSel ? 3 : 1,
                   }}
-                  onClick={() => setSelectedZone(z)}
                 >
-                  <span className="zlabel">{z.label.replace('Row ', '')}</span>
+                  <div style={{ textAlign: 'center', pointerEvents: 'none' }}>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', lineHeight: 1 }}>
+                      {z.label.replace('Row ', '')}
+                    </div>
+                    <div style={{ fontSize: 9.5, fontWeight: 600, color: riskTextColor(band), marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      {band}
+                    </div>
+                  </div>
                 </div>
               )
             })}
+
+            {/* Legend — bottom-left overlay */}
             <div className="map-legend">
-              {[['var(--map-red)', 'High risk'], ['var(--map-amber)', 'Medium'], ['var(--map-clear)', 'Low']].map(([c, l]) => (
+              {[['#ef4444', 'High risk'], ['#f59e0b', 'Medium'], ['#22c55e', 'Low']].map(([c, l]) => (
                 <span className="lg" key={l}><span className="sw" style={{ background: c }} />{l}</span>
               ))}
             </div>
           </div>
         </div>
+      </div>
 
-        {/* Side panel */}
-        <div className="card" style={{ padding: 18, display: 'flex', flexDirection: 'column' }}>
-          {/* Upload dropzone */}
-          <div
-            className={'dropzone' + (dragOver ? ' over' : '')}
-            style={{ padding: '20px 16px', gap: 6 }}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) uploadFloorPlan(f) }}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <div className="dz-ic" style={{ width: 40, height: 40 }}>
-              {uploading
-                ? <div style={{ width: 22, height: 22, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: 99, animation: 'spin .8s linear infinite' }} />
-                : <Icon name="upload" size={20} />}
-            </div>
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 13.5 }}>
-              {uploading ? 'Extracting zones…' : 'Upload floor plan'}
-            </div>
-            <p style={{ fontSize: 12, color: uploadError ? 'var(--risk-high)' : 'var(--mute)' }}>
-              {uploadError ?? 'JPG or PNG · overhead angle'}
-            </p>
-            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" style={{ display: 'none' }}
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadFloorPlan(f) }} />
+      {/* Bottom row: zone list + upload */}
+      <div className="row-70-30" style={{ alignItems: 'start' }}>
+        {/* Zone list */}
+        <div className="card" style={{ padding: 18 }}>
+          <div className="sec-head" style={{ marginBottom: 14 }}>
+            <div className="sec-title">All Zones</div>
+            <span style={{ fontSize: 12.5, color: 'var(--mute)', fontWeight: 600 }}>{zones.length} zones · {flaggedCount} flagged</span>
           </div>
-
-          {/* Layer toggles */}
-          <div className="panel-sec-label" style={{ marginTop: 16 }}>Map layers</div>
-          {(['detections', 'treatments'] as const).map((key) => (
-            <div key={key} className={'lyr' + (layers[key] ? ' on' : '')} onClick={() => setLayers((l) => ({ ...l, [key]: !l[key] }))}>
-              <span className="box">
-                {layers[key] && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>}
-              </span>
-              {key === 'detections' ? 'Show detections' : 'Show treatments'}
-            </div>
-          ))}
-
-          {/* Zone list */}
-          <div className="panel-sec-label" style={{ marginTop: 14 }}>All zones</div>
-          <div className="zone-list" style={{ maxHeight: 300, flex: 1 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
             {zonesSorted.map((z) => {
               const score = demoRisk(z.id)
               const band  = riskBand(score)
-              const col   = riskLabel(band)
+              const isSel = selectedZone?.id === z.id
               return (
-                <div key={z.id} className="zone-list-row" onClick={() => setSelectedZone(z)}>
+                <div
+                  key={z.id}
+                  className="zone-list-row"
+                  onClick={() => setSelectedZone(isSel ? null : z)}
+                  style={{
+                    cursor: 'pointer',
+                    background: isSel ? 'var(--primary-soft)' : undefined,
+                    border: `1px solid ${isSel ? 'var(--primary)' : 'var(--border)'}`,
+                    borderRadius: 10,
+                  }}
+                >
                   <div className="zl-left">
-                    <span className="zl-tag" style={{ background: col, fontSize: 10 }}>
+                    <span
+                      className="zl-tag"
+                      style={{ background: riskBorder(band), fontSize: 10, color: '#fff', minWidth: 28, textAlign: 'center' }}
+                    >
                       {z.label.replace('Row ', '')}
                     </span>
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>{z.label}</div>
-                      <div style={{ fontSize: 11.5, color: 'var(--mute)', fontFamily: 'monospace' }}>{z.tag_code}</div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{z.label}</div>
+                      <div style={{ fontSize: 11, color: 'var(--mute)', fontFamily: 'monospace' }}>{z.tag_code}</div>
                     </div>
                   </div>
-                  <span style={{ fontSize: 12.5, fontWeight: 700, color: col, textTransform: 'uppercase' as const }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: riskBorder(band), textTransform: 'uppercase' }}>
                     {band}
                   </span>
                 </div>
               )
             })}
           </div>
+        </div>
 
-          <button className="btn btn-primary" style={{ marginTop: 14, justifyContent: 'center' }} onClick={() => openComposer({})}>
-            <Icon name="plus" size={16} /> Assign task
+        {/* Upload + layers */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {/* Upload dropzone */}
+          <div
+            className={'card dropzone' + (dragOver ? ' over' : '')}
+            style={{ padding: '22px 18px', gap: 8 }}
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) uploadFloorPlan(f) }}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <div className="dz-ic" style={{ width: 42, height: 42 }}>
+              {uploading
+                ? <div style={{ width: 22, height: 22, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: 99, animation: 'spin .8s linear infinite' }} />
+                : <Icon name="upload" size={20} />}
+            </div>
+            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>
+              {uploading ? 'Extracting zones…' : 'Upload floor plan'}
+            </div>
+            <p style={{ fontSize: 12, color: uploadError ? 'var(--risk-high)' : 'var(--mute)', margin: 0 }}>
+              {uploadError ?? 'JPG or PNG · overhead angle'}
+            </p>
+            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" style={{ display: 'none' }}
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadFloorPlan(f) }} />
+          </div>
+
+          {/* Quick assign */}
+          <button className="btn btn-primary" style={{ justifyContent: 'center' }} onClick={() => openComposer({})}>
+            <Icon name="plus" size={16} /> Assign task to zone
           </button>
         </div>
       </div>
