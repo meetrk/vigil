@@ -72,6 +72,10 @@ export interface TreatmentLog {
   zone_id: string
   photo_url: string | null
   ts: string
+  product_name: string | null
+  dose: string | null
+  eppo_code: string | null
+  bbch_stage: string | null
 }
 
 export interface ForecastSnapshot {
@@ -107,6 +111,10 @@ export interface TreatmentLogCreate {
   applied_by: string
   zone_id: string
   photo_url?: string
+  product_name?: string
+  dose?: string
+  eppo_code?: string
+  bbch_stage?: string
 }
 
 // ── API response types ───────────────────────────────────────
