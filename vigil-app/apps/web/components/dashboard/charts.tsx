@@ -5,7 +5,8 @@ import { useState, useEffect, useRef } from 'react'
 /* ---------- helpers ---------- */
 function polar(cx: number, cy: number, r: number, deg: number): [number, number] {
   const a = (deg - 90) * (Math.PI / 180)
-  return [cx + r * Math.cos(a), cy + r * Math.sin(a)]
+  const r3 = (n: number) => Math.round(n * 1000) / 1000
+  return [r3(cx + r * Math.cos(a)), r3(cy + r * Math.sin(a))]
 }
 function lerpColor(c1: string, c2: string, t: number): string {
   const h = (c: string) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]
