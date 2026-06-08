@@ -17,6 +17,10 @@ export function TreatmentLogger({ task, zoneLabel, onClose, onSubmitted }: Treat
   const fileRef = useRef<HTMLInputElement>(null)
   const [photoUri, setPhotoUri] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [productName, setProductName] = useState('')
+  const [dose, setDose] = useState('')
+  const [eppoCode, setEppoCode] = useState('')
+  const [bbchStage, setBbchStage] = useState('')
 
   function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -32,6 +36,10 @@ export function TreatmentLogger({ task, zoneLabel, onClose, onSubmitted }: Treat
         body: JSON.stringify({
           applied_by: WORKER_NAME,
           zone_id: task.zone_id,
+          product_name: productName || undefined,
+          dose: dose || undefined,
+          eppo_code: eppoCode || undefined,
+          bbch_stage: bbchStage || undefined,
         }),
       })
       onSubmitted()
@@ -42,8 +50,26 @@ export function TreatmentLogger({ task, zoneLabel, onClose, onSubmitted }: Treat
 
   return (
     <>
-      <div className="sheet-backdrop" onClick={onClose} />
-      <div className="sheet">
+      {/* Fixed overlay — always anchored to viewport, not a positioned ancestor */}
+      <div
+        onClick={onClose}
+        style={{
+          position: 'fixed', inset: 0, zIndex: 60,
+          background: 'rgba(14,15,12,.42)',
+          backdropFilter: 'blur(2px)',
+        }}
+      />
+      <div
+        style={{
+          position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 61,
+          background: 'var(--canvas)',
+          borderRadius: '28px 28px 0 0',
+          boxShadow: '0 -8px 40px rgba(14,15,12,.18)',
+          maxHeight: '92%',
+          display: 'flex', flexDirection: 'column',
+          animation: 'sheetUp .36s cubic-bezier(.22,.61,.36,1) both',
+        }}
+      >
         <div className="sheet-handle" />
         <div className="sheet-scroll">
           <div className="fade-up">
@@ -62,6 +88,48 @@ export function TreatmentLogger({ task, zoneLabel, onClose, onSubmitted }: Treat
             <p style={{ color: 'var(--body)', fontSize: 14, marginBottom: 20 }}>
               {task.product}
             </p>
+
+            {/* P3 compliance fields */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label style={{ fontSize: 12, color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Product name</label>
+                <input
+                  className="input"
+                  placeholder={task.product}
+                  value={productName}
+                  onChange={e => setProductName(e.target.value)}
+                />
+              </div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label style={{ fontSize: 12, color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '.04em' }}>Dose</label>
+                  <input
+                    className="input"
+                    placeholder="e.g. 1.5 L/ha"
+                    value={dose}
+                    onChange={e => setDose(e.target.value)}
+                  />
+                </div>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label style={{ fontSize: 12, color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '.04em' }}>EPPO code</label>
+                  <input
+                    className="input"
+                    placeholder="e.g. BOTCIN"
+                    value={eppoCode}
+                    onChange={e => setEppoCode(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label style={{ fontSize: 12, color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '.04em' }}>BBCH growth stage</label>
+                <input
+                  className="input"
+                  placeholder="e.g. BBCH 39"
+                  value={bbchStage}
+                  onChange={e => setBbchStage(e.target.value)}
+                />
+              </div>
+            </div>
 
             {/* Photo section */}
             <div

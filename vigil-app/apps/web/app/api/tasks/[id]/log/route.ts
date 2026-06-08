@@ -12,20 +12,27 @@ export async function POST(
       applied_by: string
       zone_id: string
       photo_url?: string
+      product_name?: string
+      dose?: string
+      eppo_code?: string
+      bbch_stage?: string
     }
 
-    const { applied_by, zone_id, photo_url } = body
+    const { applied_by, zone_id, photo_url, product_name, dose, eppo_code, bbch_stage } = body
 
     if (!applied_by || !zone_id) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    // Insert treatment log and mark task completed atomically
     await db.insert(treatment_logs).values({
       task_id,
       applied_by,
       zone_id,
       photo_url: photo_url ?? null,
+      product_name: product_name ?? null,
+      dose: dose ?? null,
+      eppo_code: eppo_code ?? null,
+      bbch_stage: bbch_stage ?? null,
     })
 
     await db
