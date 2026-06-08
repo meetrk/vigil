@@ -77,6 +77,19 @@ erDiagram
         int threshold_eta "days; 0 = threshold exceeded"
         timestamp computed_at
     }
+    EnvironmentReading {
+        uuid id PK
+        uuid greenhouse_id FK
+        float temperature "°C air temp"
+        float humidity "% RH"
+        float co2 "ppm"
+        float light "µmol/m²/s PAR"
+        float soil_moisture "% volumetric"
+        float airflow "m/s"
+        float leaf_temp "°C"
+        timestamp ts
+        text source "priva | ridder | manual | demo"
+    }
 
     Farm ||--o{ User : employs
     Farm ||--o{ Greenhouse : has
@@ -92,6 +105,7 @@ erDiagram
     User ||--o{ TreatmentTask : "assigned_by"
     User ||--o{ TreatmentLog : "applied_by"
     TreatmentTask ||--o{ TreatmentLog : "completed via"
+    Greenhouse ||--o{ EnvironmentReading : measures
 ```
 
 ## Notes
@@ -99,6 +113,8 @@ erDiagram
 **One active floor plan per greenhouse.** `FloorPlan` rows accumulate on re-upload; the latest `created_at` per `greenhouse_id` is the active plan. Zones are tied to their floor plan via `floor_plan_id`.
 
 **`tag_code` is the physical anchor.** When a worker scans a QR code, the app calls `GET /api/zones?tag_code=<scanned>` to resolve the Zone. `tag_code` is auto-generated from the `label` on floor plan extraction (server-side slugify).
+
+**`EnvironmentReading` is append-only.** One row per reading timestamp per greenhouse. Dashboard shows only the latest row per greenhouse. The forecast ML model (post-MVP) will train on historical rows. For demo, rows are seeded with plausible dummy values.
 
 **`ForecastSnapshot` is upserted, not appended.** One row per `(zone_id, species)` — overwritten on each forecast compute run. Historical snapshots are not retained for MVP.
 
