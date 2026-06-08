@@ -6,12 +6,33 @@
 
 ## 1. Background & Problem
 
-German greenhouse farms — typically large operations with 400–700 plant rows per greenhouse — rely on human scouts (workers) to walk every row and spot pest or disease outbreaks. The problems:
+German greenhouse farms — typically 400–700 plant rows per greenhouse — rely on human scouts to walk every row and spot pest outbreaks. Four problems, ordered by the immediate value Vigil delivers:
 
-1. **No spatial memory.** After a worker spots a problem and moves on, there is no record of exactly where it was. The farm leader has no map of the outbreak.
-2. **No spread visibility.** Without spatial history, the leader cannot tell whether a disease is spreading, how fast, or which rows are next at risk.
-3. **Guesswork on pesticide timing.** Spraying too early wastes product and money; too late means crop loss. Without a forecast, the leader guesses.
-4. **No task loop.** The leader cannot close the loop — they can't assign a treatment to a specific row, confirm it was done, or measure whether it worked.
+### P1 — Detection depends on one person *(solved day one)*
+One scout, 700 rows, twice a week. If she's sick or misses a section, the farm loses weeks of detection time. No specialist knowledge is transferable.
+- **Vigil fit:** Any worker can detect and log with AI assistance. Detection is no longer a single point of failure.
+- **Win-win:** Farmer reduces operational risk; workers need no specialist training; detection quality compounds over time.
+- **Weakness:** Requires workers to use the app on every walk. Value of AI depends on photo quality and model accuracy.
+
+### P2 — No spatial history of pests *(solved day one)*
+No record of what was found where, when, or whether treatment worked. Every walk starts from zero.
+- **Vigil fit:** Every detection is geotagged to a zone. Dashboard shows detection map, treatment history, spread forecast per zone.
+- **Win-win:** Leader makes data-driven decisions; patterns surface across weeks without extra effort.
+- **Weakness:** Value is low until detections accumulate (first 2–4 weeks).
+
+### P3 — Compliance with new EU spray-log law *(solved with a small addition)*
+From 2026, every spray event must log zone, product, dose, EPPO code, BBCH stage, operator name — digitally by 2027. Most farms are still on paper.
+- **Vigil fit:** TreatmentLog already captures zone, operator, timestamp. Adding product/dose/EPPO fields makes it a compliant spray log. No hardware partnership needed — manual entry is sufficient.
+- **Win-win:** Farmer avoids fines. Vigil becomes the tool they legally have to buy anyway.
+- **Weakness:** Must keep BVL-authorised product list current. Requires adding EPPO/BBCH fields to the treatment log form.
+
+### P4 — Pesticide overuse *(improved indirectly)*
+Blanket spraying entire compartments because there is no precise outbreak map. Average €3/m², €240k/year for an 8ha farm.
+- **Vigil fit:** Early detection → smaller outbreak → less product needed. Zone-specific tasks enable compartment-level targeting instead of whole-house spray.
+- **Win-win:** Farmer saves money; retailer residue pressure easier to meet; environmental compliance improves.
+- **Weakness:** Vigil does not control sprayers. Pesticide reduction is a claimed outcome — requires a season of field data to prove.
+
+---
 
 **Vigil** solves this with two tightly coupled products:
 
@@ -147,10 +168,14 @@ All routes require a valid Clerk JWT in `Authorization: Bearer <token>` unless m
 | `POST` | `/api/tasks/:id/log` | worker | Multipart: `photo` (optional). Inserts `TreatmentLog`, marks task `completed`. |
 | `POST` | `/api/forecast/compute` | internal | Triggered by detection ingest + cron. Runs logistic-growth model, upserts `ForecastSnapshot`. |
 | `GET` | `/api/forecast` | any | Returns latest `ForecastSnapshot` rows for the farm, grouped by zone. |
+| `POST` | `/api/environment/ingest` | internal | Farm climate system pushes readings. Inserts `EnvironmentReading` row. Demo: seeded with dummy data. |
+| `GET` | `/api/environment/latest` | any | Returns most recent reading per greenhouse. Used by dashboard sensor cards. |
 
 ---
 
 ## 7. Forecast Model
+
+### Current (MVP) — Logistic growth
 
 **Algorithm:** Logistic growth per disease per zone.
 
@@ -166,6 +191,47 @@ N(t) = K / (1 + ((K - N0) / N0) * exp(-r * t))
   - Botrytis: 0.15, Spider Mites: 0.20, Whitefly: 0.18, Aphids: 0.22, default: 0.15
 
 **Output:** Solve for `t` when `N(t) ≥ K` → `threshold_eta` in whole days. If `N0 ≥ K` already, `threshold_eta = 0` (threshold exceeded).
+
+### Next (Post-MVP) — Environmental sensor integration
+
+The dashboard already surfaces live environmental readings (temperature, humidity, CO2, light, soil moisture, airflow, leaf temperature). For demo these are seeded as dummy data. In production, readings are fetched from the farm's existing climate control system (Priva, Ridder, Hoogendoorn, or custom SCADA) via a farm-specific API adapter.
+
+**New entity: `EnvironmentReading`**
+
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid | |
+| greenhouse_id | uuid FK | Sensors are typically per greenhouse, not per zone |
+| temperature | float | °C — air temperature |
+| humidity | float | % RH — relative humidity |
+| co2 | float | ppm |
+| light | float | µmol/m²/s (PAR) |
+| soil_moisture | float | % volumetric |
+| airflow | float | m/s |
+| leaf_temp | float | °C |
+| ts | timestamp | Reading timestamp |
+| source | text | `"priva"` \| `"ridder"` \| `"manual"` \| `"demo"` |
+
+**New API routes:**
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `POST` | `/api/environment/ingest` | internal | Farm system pushes readings on a schedule. Inserts `EnvironmentReading` row. |
+| `GET` | `/api/environment/latest` | any | Returns most recent reading per greenhouse for dashboard sensor cards. |
+
+**Forecast model upgrade (ML phase):**
+
+Environmental factors will replace the hardcoded growth rate `r` with a model-predicted value. Key known relationships:
+
+| Factor | Disease | Risk direction |
+|---|---|---|
+| Humidity > 85% RH | Botrytis | ↑ strong |
+| Airflow < 0.3 m/s | Botrytis | ↑ moderate |
+| Temp 18–25°C | Spider Mites | ↑ strong |
+| Low light (< 100 µmol) | Botrytis | ↑ moderate |
+| CO2 > 1200 ppm | All fungal | ↑ weak |
+
+The MVP logistic model remains unchanged. The ML model replaces `r` with a per-zone, per-species prediction trained on historical `(EnvironmentReading, Detection)` pairs once enough field data is collected (target: one full growing season).
 
 ---
 
@@ -205,7 +271,7 @@ N(t) = K / (1 + ((K - N0) / N0) * exp(-r * t))
 - German localisation (English-only for MVP; i18n post-MVP)
 - Offline-first / background sync on iOS
 - Leader-facing iOS app (dashboard is web-only for MVP)
-- Environmental sensor integrations (humidity, temperature, soil moisture)
+- Live environmental sensor integration (API adapters for Priva/Ridder/Hoogendoorn — demo uses seeded dummy data; see §7 for design)
 - Drone or automated scouting
 - Push notifications (polling only for MVP)
 - Efficacy scoring (before/after disease suppression metrics — exists in prototype but no real model)
