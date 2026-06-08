@@ -45,13 +45,13 @@ function riskBand(score: number): 'high' | 'med' | 'low' {
 }
 
 function riskColor(band: 'high' | 'med' | 'low'): string {
-  return band === 'high' ? 'rgba(239,68,68,0.82)'
-       : band === 'med'  ? 'rgba(245,158,11,0.78)'
-                         : 'rgba(22,163,74,0.72)'
+  return band === 'high' ? 'rgba(239,68,68,0.18)'
+       : band === 'med'  ? 'rgba(245,158,11,0.18)'
+                         : 'rgba(22,163,74,0.15)'
 }
 
 function riskLabel(band: 'high' | 'med' | 'low'): string {
-  return band === 'high' ? 'var(--risk-high)' : band === 'med' ? 'var(--risk-med)' : 'var(--risk-low)'
+  return band === 'high' ? '#ef4444' : band === 'med' ? '#f59e0b' : '#22c55e'
 }
 
 interface FloorPlanClientProps {
@@ -140,6 +140,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
                     left: z.x + '%', top: z.y + '%',
                     width: (z.w ?? 12) + '%', height: (z.h ?? 14) + '%',
                     background: fill,
+                    border: `1.5px solid ${riskLabel(band)}`,
                   }}
                   onClick={() => setSelectedZone(z)}
                 >

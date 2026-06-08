@@ -45,8 +45,8 @@
   --c-grey: #cbd5d1;
 
   /* Map (dark game-field, retained) */
-  --map-bg: #0d1a0f; --map-grid: #1c2c1f; --map-outline: #4ade80; --map-label: #ffffff;
-  --map-red: #ff5c5c; --map-amber: #ffb23e; --map-clear: #1e3a20;
+  --map-bg: #f4f7f2; --map-grid: #d6e2d0; --map-outline: #c5d9be; --map-label: #1a2e1a;
+  --map-red: #ef4444; --map-amber: #f59e0b; --map-clear: #22c55e;
 
   /* Lines */
   --border: #ebefec;
@@ -358,8 +358,8 @@ body {
 .map-grid-bg {
   position: absolute; inset: 0;
   background-image:
-    linear-gradient(rgba(159,232,112,0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(159,232,112,0.06) 1px, transparent 1px);
+    linear-gradient(rgba(0,0,0,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,0,0,0.06) 1px, transparent 1px);
   background-size: 28px 28px;
 }
 .map-zone {
@@ -368,11 +368,11 @@ body {
   border: 1.5px solid var(--map-outline);
   transition: transform .12s, box-shadow .12s, filter .12s;
 }
-.map-zone:hover { transform: translateY(-2px) scale(1.015); box-shadow: 0 6px 18px rgba(0,0,0,0.4); z-index: 5; filter: brightness(1.12); }
-.map-zone .zlabel { font-size: 10px; font-weight: 700; color: var(--map-label); font-family: var(--font-body); pointer-events: none; text-shadow: 0 1px 3px rgba(0,0,0,0.7); }
-.map-zone.sel { outline: 2px solid #fff; outline-offset: 2px; }
+.map-zone:hover { transform: translateY(-2px) scale(1.015); box-shadow: 0 4px 14px rgba(0,0,0,0.14); z-index: 5; filter: brightness(0.96); }
+.map-zone .zlabel { font-size: 10px; font-weight: 700; color: var(--map-label); font-family: var(--font-body); pointer-events: none; text-shadow: none; }
+.map-zone.sel { outline: 2px solid var(--ink-deep); outline-offset: 2px; }
 .map-legend { position: absolute; bottom: 14px; left: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
-.map-legend .lg { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #cfe0c9; background: rgba(0,0,0,0.42); padding: 5px 10px; border-radius: 99px; backdrop-filter: blur(4px); }
+.map-legend .lg { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink); background: rgba(255,255,255,0.88); padding: 5px 10px; border-radius: 99px; backdrop-filter: blur(4px); }
 .map-legend .sw { width: 10px; height: 10px; border-radius: 3px; }
 .map-link { position: absolute; bottom: 14px; right: 14px; font-size: 12.5px; font-weight: 600; color: var(--primary); cursor: pointer; background: rgba(0,0,0,0.42); padding: 6px 12px; border-radius: 99px; display: inline-flex; align-items: center; gap: 5px; }
 .map-link:hover { background: rgba(0,0,0,0.6); }
