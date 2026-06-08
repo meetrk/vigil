@@ -1,62 +1,79 @@
-# Vigil — System Architecture
+# Vigil — Architecture
 
-> **As-built** — reflects the current implementation. Key divergence from original PRD spec: the worker app runs as Next.js routes served via a Capacitor WebView on iOS (native SwiftUI + Core ML deferred to Phase 6).
+Greenhouse pest detection & response. One backend, two clients (leader dashboard + worker mobile shell).
+
+## System diagram
 
 ```mermaid
-flowchart TB
-    subgraph iOS["iOS Device (Capacitor)"]
-        cap["Capacitor WebView\n/worker routes"]
-        cm["Core ML — deferred\n(Phase 6)"]
-    end
+flowchart LR
+  subgraph Clients
+    Dash["Leader dashboard<br/>(Next.js pages /dashboard)"]
+    Worker["Worker UI<br/>(Next.js pages /worker)"]
+    Mobile["@vigil/mobile<br/>Capacitor iOS/Android shell<br/>(wraps the web build)"]
+  end
 
-    subgraph Vercel["Vercel Platform"]
-        subgraph app["Next.js 15 App Router (monorepo apps/web)"]
-            wroutes["/worker/* — Worker UI\n(loaded by Capacitor)"]
-            droutes["/dashboard/* — Leader Dashboard"]
-            api["Route Handlers\n/api/*"]
-        end
-        blob["Vercel Blob\ndetections/photos/\ndetections/voice/\ntasks/logs/"]
-        cron["Vercel Cron\nPOST /api/forecast/compute\ndaily 06:00 UTC"]
-        gateway["Vercel AI Gateway\nvision model"]
-    end
+  subgraph Monorepo["vigil-app/ — Turborepo + npm workspaces"]
+    direction TB
+    APIpkg["@vigil/api<br/>typed fetch client"]
+    Types["@vigil/types<br/>shared interfaces"]
+    DB["@vigil/db<br/>Drizzle schema + client"]
+    WebApp["@vigil/web (Next.js 15, React 19)<br/>app/api/* route handlers"]
+  end
 
-    subgraph clerk["Clerk"]
-        auth["Clerk Auth\nroles: leader | worker\nJWT on every API call"]
-    end
+  subgraph External
+    Neon[(Neon Postgres)]
+    Blob[(Vercel Blob<br/>photos + voice notes)]
+    Clerk["Clerk auth<br/>(leader / worker)"]
+    Gateway["Vercel AI Gateway<br/>(floor-plan vision + species ID)"]
+  end
 
-    subgraph neon["Neon Postgres"]
-        db["Neon DB\nDrizzle ORM schema"]
-    end
-
-    cap -->|"HTTP + Clerk JWT"| api
-    droutes -->|"server components / actions"| api
-    api -->|"Drizzle queries"| db
-    api -->|"upload / signed URLs"| blob
-    api -->|"floor plan image (multipart)"| gateway
-    gateway -->|"zone polygons { label x y w h }[]"| api
-    api -->|"JWT verify + role check"| auth
-    cron -->|"POST"| api
+  Dash --> APIpkg
+  Worker --> APIpkg
+  Mobile --> WebApp
+  APIpkg -->|HTTP /api/*| WebApp
+  WebApp --> DB --> Neon
+  WebApp --> Blob
+  WebApp --> Clerk
+  WebApp --> Gateway
 ```
 
-## Component boundaries
+## Components
 
-| Component | Responsibility | Talks to |
-|---|---|---|
-| Capacitor WebView | Renders `/worker/*` in a native iOS shell; forwards camera/mic permissions | `/api/*` via HTTP |
-| `/worker/*` routes | Scout flow: assignment list → QR scan → live walk → pest sheet → log detection | `/api/zones`, `/api/detections`, `/api/tasks` |
-| `/dashboard/*` routes | Leader flow: overview, floor plan, forecast, campaigns, history, settings | `/api/*` via server components + server actions |
-| `/api/floor-plan/upload` | Accepts image → Vercel Blob → AI Gateway → zone extraction → DB upsert | Blob, AI Gateway, Neon |
-| `/api/detections` | Ingest detection (photo + voice → Blob), write Detection row, trigger forecast compute | Blob, Neon, `/api/forecast/compute` |
-| `/api/tasks` | CRUD for TreatmentTask; role-scoped (workers see own, leaders see all) | Neon, Clerk |
-| `/api/forecast/compute` | Logistic-growth model per zone+species; upserts ForecastSnapshot | Neon |
-| Vercel Cron | Fires `/api/forecast/compute` at 06:00 UTC daily | `/api/forecast/compute` |
-
-## Auth rules
-
-Every route handler calls `auth()` (Clerk) and checks `role` before returning data.
-
-| Role | Can call |
+| Package | Role |
 |---|---|
-| `worker` | `GET /api/zones`, `POST /api/detections`, `GET /api/tasks` (own), `PATCH /api/tasks/:id`, `POST /api/tasks/:id/log` |
-| `leader` | All of the above + `POST /api/floor-plan/upload`, `POST /api/tasks`, `GET /api/forecast`, `GET /api/detections` (all) |
-| Internal (cron) | `POST /api/forecast/compute` (shared secret header, no Clerk JWT) |
+| `apps/web` (`@vigil/web`) | Next.js 15 App Router. Hosts both the leader dashboard (`/dashboard`) and the worker UI (`/worker`). Owns every API route under `app/api/*`. This is the backend. |
+| `apps/mobile` (`@vigil/mobile`) | Capacitor 6 shell for iOS/Android. Wraps the deployed web build in a WebView — not a native SwiftUI app. No standalone backend, no native UI layer. |
+| `packages/api` (`@vigil/api`) | Typed fetch client over `NEXT_PUBLIC_APP_URL`. Single source of API call signatures for every client. |
+| `packages/types` (`@vigil/types`) | Shared TS interfaces (`Detection`, `Zone`, `TreatmentTask`, `TreatmentLog`, `ForecastSnapshot`, plus `*Create` inputs and `*Response` outputs). The contract. |
+| `packages/db` (`@vigil/db`) | Drizzle schema, client, seed. Consumed by route handlers in `apps/web`. |
+
+## API surface (today)
+
+Route handlers in `apps/web/app/api/`:
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/detections?since&zone_id` | List detections |
+| POST | `/api/detections` | Worker confirms detection |
+| GET | `/api/zones?tag_code=` | Resolve QR/tag → zone |
+| GET | `/api/tasks?assigned_to=` | Worker task list |
+| POST | `/api/tasks` | Leader assigns task |
+| PATCH | `/api/tasks/[id]` | Update task status |
+| POST | `/api/tasks/[id]/log` | Worker logs treatment |
+| GET | `/api/forecast` | Latest forecast snapshots |
+| POST | `/api/forecast/compute` | Re-run logistic-growth forecast |
+| POST | `/api/floor-plan/upload` | Upload top-view image → Blob → vision parse |
+
+## Deployment
+
+- **Hosting:** Vercel (Fluid Compute, Next.js 15).
+- **DB:** Neon Postgres via Drizzle.
+- **Storage:** Vercel Blob for photos and voice notes.
+- **Auth:** Clerk, roles `leader` / `worker`.
+- **Mobile distribution:** `cap sync` packages the web build; iOS via TestFlight, Android via internal track.
+
+## Key invariants
+
+1. **One backend.** All persistence and integrations live behind `apps/web/app/api/*`. No client talks to Neon, Blob, Clerk, or the AI Gateway directly.
+2. **Contract = `@vigil/types` + `@vigil/api`.** Any new endpoint or field lands in these packages first; UIs consume them by import, never by hand-written fetch.
+3. **Mobile is a wrapper, not a peer.** Treat the Capacitor shell as another viewport of the web app, not a separate client. If we ever need a true native UI, it becomes a new app under `apps/` that consumes `@vigil/api` over HTTP.
