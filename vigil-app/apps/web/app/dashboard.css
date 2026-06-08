@@ -76,9 +76,9 @@ body {
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  background: var(--canvas);  /* override worker.css dark radial-gradient */
 }
 
-/* Dashboard layout background — scoped to .shell so worker.css body rule doesn't override */
 .shell {
   background: var(--canvas);
 }
