@@ -4,6 +4,7 @@
  */
 import 'dotenv/config'
 import { db } from './client'
+import { sql } from 'drizzle-orm'
 import {
   farms,
   users,
@@ -41,6 +42,10 @@ function computeEta(N0: number, species: string): number {
 
 async function seed() {
   console.log('🌱  Seeding Vigil demo data…')
+
+  // ── Wipe existing demo data ──────────────────────────────────
+  await db.execute(sql`TRUNCATE forecast_snapshots, treatment_tasks, detections, zones, greenhouses, users, farms RESTART IDENTITY CASCADE`)
+  console.log('  ✓ Cleared existing data')
 
   // ── Farm ────────────────────────────────────────────────────
   const [farm] = await db
