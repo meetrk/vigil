@@ -114,6 +114,15 @@ interface FloorPlanClientProps {
 export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: FloorPlanClientProps) {
   const demoMode = dbZones.length === 0
   const zones    = useMemo(() => (demoMode ? buildDemoZones() : dbZones), [demoMode, dbZones])
+
+  // Tight bounding box for centering — same logic as ZoneGrid
+  const PAD  = 5
+  const minX = zones.length ? Math.max(0,   Math.min(...zones.map(z => z.x))          - PAD) : 0
+  const minY = zones.length ? Math.max(0,   Math.min(...zones.map(z => z.y))          - PAD) : 0
+  const maxX = zones.length ? Math.min(100, Math.max(...zones.map(z => z.x + (z.w ?? 12))) + PAD) : 100
+  const maxY = zones.length ? Math.min(100, Math.max(...zones.map(z => z.y + (z.h ?? 14))) + PAD) : 100
+  const spanW = maxX - minX
+  const spanH = maxY - minY
   // In demo mode the API returns no detections, so synthesize some that match each zone's risk.
   const panelDetections = useMemo(
     () => (demoMode ? buildDemoDetections(zones) : detections),
@@ -261,42 +270,59 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
               backgroundSize: '28px 28px',
             }}
           >
-            {/* Zones — continuous risk heatmap */}
-            {zones.map((z) => {
-              if (z.x == null) return null
-              const score  = demoRisk(z.id)
-              const isSel  = selectedZone?.id === z.id
-              const txt    = heatText(score)
-              return (
-                <div
-                  key={z.id}
-                  onClick={() => setSelectedZone(isSel ? null : z)}
-                  style={{
-                    position: 'absolute',
-                    left: z.x + '%', top: z.y + '%',
-                    width: (z.w ?? 12) + '%', height: (z.h ?? 14) + '%',
-                    background: heatFill(score),
-                    border: `1px solid ${heatBorder(score)}`,
-                    borderRadius: 8,
-                    cursor: 'pointer',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    boxShadow: isSel ? `0 0 0 2px var(--ink), var(--sh-pop)` : 'var(--sh-card)',
-                    transition: 'box-shadow .14s, transform .12s',
-                    transform: isSel ? 'scale(1.04)' : undefined,
-                    zIndex: isSel ? 3 : 1,
-                  }}
-                >
-                  <div style={{ textAlign: 'center', pointerEvents: 'none' }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: txt, lineHeight: 1 }}>
-                      {z.label}
+            {/* Flex layer centres the zone canvas inside the map area */}
+            <div style={{
+              position: 'absolute', inset: '12px',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+            }}>
+              {/* Zone canvas — aspect ratio derived from content bounding box */}
+              <div style={{
+                position: 'relative',
+                width: '100%',
+                aspectRatio: `${spanW} / ${spanH}`,
+                maxHeight: '100%',
+              }}>
+                {zones.map((z) => {
+                  if (z.x == null) return null
+                  const score  = demoRisk(z.id)
+                  const isSel  = selectedZone?.id === z.id
+                  const txt    = heatText(score)
+                  const left = (z.x - minX) / spanW * 100
+                  const top  = (z.y - minY) / spanH * 100
+                  const w    = (z.w ?? 12) / spanW * 100
+                  const h    = (z.h ?? 14) / spanH * 100
+                  return (
+                    <div
+                      key={z.id}
+                      onClick={() => setSelectedZone(isSel ? null : z)}
+                      style={{
+                        position: 'absolute',
+                        left: left + '%', top: top + '%',
+                        width: w + '%', height: h + '%',
+                        background: heatFill(score),
+                        border: `1px solid ${heatBorder(score)}`,
+                        borderRadius: 8,
+                        cursor: 'pointer',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        boxShadow: isSel ? `0 0 0 2px var(--ink), var(--sh-pop)` : 'var(--sh-card)',
+                        transition: 'box-shadow .14s, transform .12s',
+                        transform: isSel ? 'scale(1.04)' : undefined,
+                        zIndex: isSel ? 3 : 1,
+                      }}
+                    >
+                      <div style={{ textAlign: 'center', pointerEvents: 'none' }}>
+                        <div style={{ fontSize: 13, fontWeight: 800, color: txt, lineHeight: 1 }}>
+                          {z.label}
+                        </div>
+                        <div style={{ fontSize: 11, fontWeight: 700, color: txt, opacity: 0.9, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
+                          {score}%
+                        </div>
+                      </div>
                     </div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: txt, opacity: 0.9, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-                      {score}%
-                    </div>
-                  </div>
-                </div>
-              )
-            })}
+                  )
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
