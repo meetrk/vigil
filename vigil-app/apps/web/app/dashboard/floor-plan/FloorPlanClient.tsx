@@ -37,6 +37,13 @@ const DEMO_RISK: Record<string, number> = {
 function demoRisk(zoneId: string): number {
   return DEMO_RISK[zoneId] ?? (5 + ((parseInt(zoneId.replace('z', '')) * 37) % 22))
 }
+function realZoneScore(zoneId: string, dets: Detection[]): number {
+  const zd = dets.filter((d) => d.zone_id === zoneId)
+  if (!zd.length) return 0
+  if (zd.some((d) => d.severity === 'high'))   return 82
+  if (zd.some((d) => d.severity === 'medium')) return 50
+  return 18
+}
 /* Synthesize plausible detections for the demo layout so a clicked zone shows
    history that matches its heatmap risk score (more & hotter when risk is high). */
 const DEMO_SPECIES = ['Spider mites', 'Whitefly', 'Aphids', 'Thrips', 'Botrytis', 'Powdery mildew', 'Fungus gnats']
@@ -141,8 +148,14 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
   const fileInputRef = useRef<HTMLInputElement>(null)
   const mapRef       = useRef<HTMLDivElement>(null)
 
-  const zonesSorted  = [...zones].sort((a, b) => demoRisk(b.id) - demoRisk(a.id))
-  const flaggedCount = zones.filter((z) => demoRisk(z.id) >= 40).length
+  const getScore = useMemo(
+    () => demoMode
+      ? (z: Zone) => demoRisk(z.id)
+      : (z: Zone) => realZoneScore(z.id, detections),
+    [demoMode, detections],
+  )
+  const zonesSorted  = [...zones].sort((a, b) => getScore(b) - getScore(a))
+  const flaggedCount = zones.filter((z) => getScore(z) >= 40).length
 
   function openComposer(prefill: { zoneId?: string; pest?: string }) {
     setSelectedZone(null)
@@ -284,7 +297,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
               }}>
                 {zones.map((z) => {
                   if (z.x == null) return null
-                  const score  = demoRisk(z.id)
+                  const score  = getScore(z)
                   const isSel  = selectedZone?.id === z.id
                   const txt    = heatText(score)
                   const left = (z.x - minX) / spanW * 100
@@ -356,7 +369,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
             {zonesSorted.map((z) => {
-              const score = demoRisk(z.id)
+              const score = getScore(z)
               const isSel = selectedZone?.id === z.id
               return (
                 <div
@@ -369,11 +382,11 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
                   }}
                 >
                   <div className="zl-left">
-                    <span className="zl-tag" style={{ background: heatFill(score), color: heatText(score) }}>
-                      {z.label}
+                    <span className="zl-tag" style={{ background: heatFill(score), color: heatText(score), fontSize: z.label.length > 3 ? 9 : 11 }}>
+                      {z.label.length > 4 ? (z.label.match(/\d+/)?.[0] ?? z.label.slice(0, 3)) : z.label}
                     </span>
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>Zone {z.label}</div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{z.label}</div>
                       <div className="mono" style={{ fontSize: 11, color: 'var(--mute)' }}>{z.tag_code}</div>
                     </div>
                   </div>
@@ -424,7 +437,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
         <ZoneDetailPanel
           zone={selectedZone}
           detections={panelDetections}
-          riskScore={demoMode ? demoRisk(selectedZone.id) : undefined}
+          riskScore={getScore(selectedZone)}
           logs={logs}
           tasks={tasks}
           onClose={() => setSelectedZone(null)}

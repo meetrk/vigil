@@ -2,8 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
-import { ComingSoonButton } from '@/components/dashboard/ComingSoonButton'
+import { useState, useRef, useEffect } from 'react'
 import { AIChatPanel } from '@/components/dashboard/AIChatPanel'
 
 const NAV = [
@@ -102,7 +101,34 @@ function Sidebar({ pathname }: { pathname: string }) {
   )
 }
 
+const DEMO_NOTIFS = [
+  { id: 1, title: 'High severity detection', body: 'Row 12 — Botrytis cinerea (HIGH)', time: '2h ago', read: false },
+  { id: 2, title: 'Critical zone alert',    body: 'Row 9 — Spider Mites spreading',   time: '3h ago', read: false },
+  { id: 3, title: 'Task assigned',          body: 'Anna K. → Row 12 fungicide',        time: '4h ago', read: false },
+  { id: 4, title: 'Forecast recomputed',    body: '2 zones cross threshold in <6 days', time: '6h ago', read: true },
+]
+
 function Topbar({ onOpenAI }: { onOpenAI: () => void }) {
+  const [notifOpen, setNotifOpen] = useState(false)
+  const [readIds, setReadIds]     = useState<Set<number>>(new Set([4]))
+  const notifRef                  = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!notifOpen) return
+    function onOutside(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false)
+    }
+    document.addEventListener('mousedown', onOutside)
+    return () => document.removeEventListener('mousedown', onOutside)
+  }, [notifOpen])
+
+  const unread = DEMO_NOTIFS.filter((n) => !readIds.has(n.id)).length
+
+  function openNotif() {
+    setNotifOpen((v) => !v)
+    setReadIds(new Set(DEMO_NOTIFS.map((n) => n.id)))
+  }
+
   return (
     <header className="topbar">
       <div className="tb-search">
@@ -110,6 +136,7 @@ function Topbar({ onOpenAI }: { onOpenAI: () => void }) {
         <input placeholder="Search rows, pests, tasks…" />
       </div>
       <div className="tb-right">
+        {/* AI assistant */}
         <button
           className="tb-icon-btn ai-trigger"
           onClick={onOpenAI}
@@ -118,11 +145,47 @@ function Topbar({ onOpenAI }: { onOpenAI: () => void }) {
         >
           <Icon name="sparkle" size={18} />
         </button>
-        <ComingSoonButton className="tb-icon-btn" reason="Notifications — coming soon" style={{ opacity: 0.5 }}>
-          <Icon name="bell" size={18} />
-        </ComingSoonButton>
-        <div className="tb-sep"></div>
-        <div className="tb-user" title="Profile menu — coming soon" aria-disabled="true" style={{ cursor: 'not-allowed' }}>
+
+        {/* Notifications */}
+        <div ref={notifRef} style={{ position: 'relative' }}>
+          <button className="tb-icon-btn" onClick={openNotif} title="Notifications" style={{ position: 'relative' }}>
+            <Icon name="bell" size={18} />
+            {unread > 0 && (
+              <span style={{
+                position: 'absolute', top: 5, right: 5,
+                width: 7, height: 7, borderRadius: 99,
+                background: 'var(--risk-high)', pointerEvents: 'none',
+              }} />
+            )}
+          </button>
+          {notifOpen && (
+            <div style={{
+              position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: 320,
+              background: 'var(--canvas)', borderRadius: 'var(--r-lg)',
+              border: '1px solid var(--border)', boxShadow: 'var(--sh-pop)', zIndex: 100,
+            }}>
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>Notifications</span>
+                <span style={{ fontSize: 12, color: 'var(--mute)', fontWeight: 600 }}>{DEMO_NOTIFS.length} total</span>
+              </div>
+              {DEMO_NOTIFS.map((n) => (
+                <div key={n.id} style={{
+                  padding: '11px 16px', borderBottom: '1px solid var(--border)',
+                  background: readIds.has(n.id) ? 'transparent' : 'var(--primary-pale)',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+                    <span style={{ fontWeight: 700, fontSize: 13 }}>{n.title}</span>
+                    <span style={{ fontSize: 11, color: 'var(--mute)', fontWeight: 600, flexShrink: 0, marginLeft: 8 }}>{n.time}</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--body)' }}>{n.body}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="tb-sep" />
+        <div className="tb-user" title="Profile — coming soon" aria-disabled="true" style={{ cursor: 'not-allowed' }}>
           <div className="tb-avatar">LE</div>
           <div>
             <div className="nm">Leader</div>

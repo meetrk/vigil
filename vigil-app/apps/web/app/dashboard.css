@@ -517,7 +517,7 @@ body {
 .lyr.on .box svg { opacity: 1; }
 
 /* forecast cards */
-.fc-scroll { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.fc-scroll { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 .fc-card { padding: 22px; border-radius: var(--r-lg); background: var(--canvas); border-left: 5px solid var(--mute); box-shadow: var(--sh-card); display: flex; flex-direction: column; gap: 4px; position: relative; }
 .fc-card .fc-days { font-family: var(--font-display); font-weight: 800; font-size: 56px; line-height: 1; letter-spacing: -0.04em; margin: 12px 0 2px; }
 .fc-card .fc-days small { font-size: 18px; font-weight: 700; }

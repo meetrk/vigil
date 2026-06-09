@@ -137,13 +137,13 @@ export function ForecastClient({
         </button>
       </div>
 
-      <div className="fc-scroll" style={{ marginBottom: 20 }}>
+      <SpreadSim />
+
+      <div className="fc-scroll" style={{ marginTop: 24 }}>
         {displayForecasts.map((f) => (
           <ForecastCard key={f.key} f={f} onAssign={(pest) => openComposer(pest)} />
         ))}
       </div>
-
-      <SpreadSim />
 
       {composerOpen && (
         <TaskComposer
