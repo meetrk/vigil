@@ -76,8 +76,8 @@
 
 ```
 App
-└── Auth gate (Clerk sign-in — full screen on first launch)
-    └── TabView (bottom, 2 tabs)
+└── (Auth gate deferred — Clerk sign-in planned post-demo. For now, app opens directly to TabView.)
+    TabView (bottom, 2 tabs)
         ├── Scout tab  [leaf icon]
         │   ├── Assignment List  (root)
         │   ├── QR Scan Screen
@@ -100,7 +100,11 @@ App
 
 ---
 
-### 1. Sign-In Screen
+### 1. Sign-In Screen — DEFERRED FOR DEMO
+
+> **Status:** Not built. Auth is deferred for the demo deploy; app opens directly to the Assignment List.
+>
+> The spec below describes the post-demo Clerk integration.
 
 **Purpose:** Authenticate worker with Clerk on first launch.
 

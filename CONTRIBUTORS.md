@@ -34,7 +34,7 @@ If you find a conflict between an issue description and the PRD, **the PRD wins*
 Vigil is a two-product pest-detection platform for German greenhouse farms:
 
 - **iOS worker app** (SwiftUI + Core ML) — workers scout rows, photograph pests, AI suggests species, worker confirms, everything logged with a QR-tag location
-- **Leader dashboard** (Next.js App Router + Neon + Clerk) — live floor plan with detections pinned to zones, spatial heatmap, time-to-threshold forecast, task assignment
+- **Leader dashboard** (Next.js App Router + Neon, no auth for demo — Clerk planned post-demo) — live floor plan with detections pinned to zones, spatial heatmap, time-to-threshold forecast, task assignment
 
 The full context is in `PRD.md`. This file is about *how we work together*, not *what we build*.
 
@@ -169,7 +169,7 @@ These keys are the contract between the worker and dashboard prototypes. Do not 
 
 ## Credentials & secrets
 
-Meet holds all credentials (Vercel, Neon, Clerk, AI Gateway). They are never committed to the repo.
+Meet holds all credentials (Vercel, Neon, AI Gateway; Clerk post-demo). They are never committed to the repo.
 
 - **Contributor:** if you need an API key or env variable to complete an issue, comment on the issue and Meet will provide it via a secure channel. Never hardcode keys.
 - All secrets go in `.env.local` (gitignored). See `.env.example` for the required keys.

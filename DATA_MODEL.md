@@ -11,7 +11,7 @@ erDiagram
     }
     User {
         uuid id PK
-        text clerk_id
+        text clerk_id "nullable — reserved for post-demo Clerk integration"
         text role "leader | worker"
         uuid farm_id FK
     }

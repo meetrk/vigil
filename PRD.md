@@ -104,7 +104,7 @@ German greenhouse farms — typically large operations with 400–700 plant rows
 | Entity | Key fields | Notes |
 |---|---|---|
 | `Farm` | id, name, owner_user_id | Top-level tenant. One farm per deployment for MVP. |
-| `User` | id, clerk_id, role (`leader`\|`worker`), farm_id | Role stored in Clerk public metadata, mirrored here. |
+| `User` | id, role (`leader`\|`worker`), farm_id | Auth deferred for demo. `clerk_id` column reserved for post-demo Clerk integration. |
 | `Greenhouse` | id, farm_id, name | A farm may have multiple greenhouses. |
 | `FloorPlan` | id, greenhouse_id, blob_url, created_at | The uploaded image. One active plan per greenhouse. |
 | `Zone` | id, greenhouse_id, floor_plan_id, tag_code, label, x, y, w, h | Rows/sections. `tag_code` matches the physical QR/number tag. |
@@ -122,7 +122,7 @@ German greenhouse farms — typically large operations with 400–700 plant rows
 | iOS app | SwiftUI + Core ML | Native iOS 17+. On-device ML inference. |
 | Web dashboard | Next.js 15 App Router | Server components, server actions, route handlers. |
 | Database | Neon Postgres (Vercel Marketplace) | Drizzle ORM for schema + queries. |
-| Auth | Clerk (Vercel Marketplace) | Roles: `leader`, `worker`. JWT attached to every API call. |
+| Auth | **Deferred for demo** | Phase 5 deploy ships with no auth. Clerk (Vercel Marketplace) with `leader` / `worker` roles + JWT on every API call is planned post-demo. |
 | Media storage | Vercel Blob | Photos and voice notes. Paths: `detections/photos/`, `detections/voice/`, `tasks/logs/`. |
 | AI — floor plan | Vercel AI Gateway → vision model | Route handler sends uploaded image; model returns zone polygons. |
 | AI — pest ID | Core ML on-device | PlantVillage-derived MobileNetV2 `.mlpackage`. Top-3 predictions. |
@@ -133,7 +133,7 @@ German greenhouse farms — typically large operations with 400–700 plant rows
 
 ## 6. API Contract (MVP routes)
 
-All routes require a valid Clerk JWT in `Authorization: Bearer <token>` unless marked public.
+**Auth is deferred for the demo deploy** — routes are open and the `Auth` column below describes the post-demo plan (Clerk JWT in `Authorization: Bearer <token>`).
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
@@ -236,7 +236,7 @@ When implementing any issue in this repo:
 3. **Read `DATA_MODEL.md`** for the Drizzle schema before writing any DB query.
 4. **Match the design language** — dark theme for iOS, light/cream theme for dashboard (see Section 8).
 5. **Phase 4 (prototype):** no backend — use `localStorage` only. The `vigil_flags`, `vigil_tasks`, `vigil_zones`, and `vigil_treatment_logs` keys are the shared state between the worker and dashboard HTML files.
-6. **Phase 5 (web):** every route handler must validate the Clerk JWT and check the user's `role` before returning data. A worker must never read another farm's data.
+6. **Phase 5 (web):** auth is deferred for the demo — route handlers ship without JWT validation. Post-demo, every route must validate the Clerk JWT and check the user's `role` before returning data. A worker must never read another farm's data.
 7. **Phase 6 (iOS):** all API calls go through `APIClient` (defined in issue #20). Never call URLs directly.
 8. **PR titles:** `[Phase N] <issue title>` — match the issue title exactly.
 9. **Reference issues by number** in PR descriptions (e.g. `Closes #7`).
