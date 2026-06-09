@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { AssignmentCard, buildAssignments, type Assignment } from './AssignmentCard'
+import { NFCTapScreen } from './NFCTapScreen'
 import { LiveWalkScreen } from './LiveWalkScreen'
 import { PestSheet } from './PestSheet'
 import { SuccessToast } from './SuccessToast'
@@ -10,6 +11,7 @@ import type { Zone, Detection } from '@vigil/types'
 
 type Screen =
   | { name: 'list' }
+  | { name: 'nfc_tap'; zone: Zone }
   | { name: 'live_walk'; zone: Zone }
   | { name: 'pest_sheet'; zone: Zone; photoUri?: string }
   | { name: 'success'; species: string; zoneLabel: string }
@@ -120,13 +122,23 @@ export function ScoutTab() {
                 <AssignmentCard
                   key={a.zone.id}
                   assignment={a}
-                  onStart={(assignment) => setScreen({ name: 'live_walk', zone: assignment.zone })}
+                  onStart={(assignment) => setScreen({ name: 'nfc_tap', zone: assignment.zone })}
                 />
               ))}
             </div>
           )}
         </div>
       </div>
+    )
+  }
+
+  if (screen.name === 'nfc_tap') {
+    return (
+      <NFCTapScreen
+        zoneLabel={screen.zone.label}
+        onConfirmed={() => setScreen({ name: 'live_walk', zone: screen.zone })}
+        onBack={() => setScreen({ name: 'list' })}
+      />
     )
   }
 
