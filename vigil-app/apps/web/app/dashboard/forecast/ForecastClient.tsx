@@ -108,11 +108,12 @@ export function ForecastClient({
 
   async function handleRecompute() {
     try {
-      await fetch('/api/forecast/compute', { method: 'POST' })
+      const res = await fetch('/api/forecast/compute', { method: 'POST' })
+      if (!res.ok) throw new Error('compute failed')
       startTransition(() => router.refresh())
       setToast({ message: 'Forecast recomputed' })
     } catch {
-      setToast({ message: 'Recompute failed — try again' })
+      setToast({ message: 'Recompute failed — please try again' })
     }
   }
 

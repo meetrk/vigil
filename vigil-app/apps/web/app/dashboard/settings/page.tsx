@@ -2,6 +2,8 @@
 
 import { useState } from 'react'
 import { Icon } from '@/components/dashboard/Icons'
+import { Toast } from '@/components/dashboard/Toast'
+import { ComingSoonButton } from '@/components/dashboard/ComingSoonButton'
 
 const WORKERS = [
   { id: 'anna',  name: 'Anna K.',   initials: 'AK', online: true,  rows: 38 },
@@ -29,6 +31,8 @@ export default function SettingsPage() {
   const [tab, setTab]       = useState('farm')
   const [threshold, setThreshold] = useState(80)
   const [toggles, setToggles]     = useState(NOTIF_TOGGLES.map(([, v]) => v))
+  const [workers, setWorkers]     = useState(WORKERS)
+  const [toast, setToast]         = useState<string | null>(null)
 
   return (
     <div className="content-inner">
@@ -71,7 +75,7 @@ export default function SettingsPage() {
                 <label>Greenhouses</label>
                 <input className="input" defaultValue="3" style={{ maxWidth: 120 }} />
               </div>
-              <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>
+              <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} onClick={() => setToast('Farm details saved')}>
                 Save changes
               </button>
             </div>
@@ -81,12 +85,15 @@ export default function SettingsPage() {
             <div>
               <div className="sec-head" style={{ marginBottom: 16 }}>
                 <div className="sec-title" style={{ fontSize: 18 }}>Workers</div>
-                <button className="btn btn-primary btn-sm">
+                <ComingSoonButton className="btn btn-primary btn-sm" reason="Email invites coming soon">
                   <Icon name="plus" size={15} /> Invite by email
-                </button>
+                </ComingSoonButton>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {WORKERS.map((w) => (
+                {workers.length === 0 && (
+                  <div style={{ fontSize: 13.5, color: 'var(--mute)', padding: '8px 2px' }}>No workers on the team.</div>
+                )}
+                {workers.map((w) => (
                   <div
                     key={w.id}
                     className="zone-list-row"
@@ -108,6 +115,10 @@ export default function SettingsPage() {
                       <button
                         className="btn btn-ghost btn-sm"
                         style={{ color: 'var(--negative)' }}
+                        onClick={() => {
+                          setWorkers((ws) => ws.filter((x) => x.id !== w.id))
+                          setToast(`${w.name} removed from the team`)
+                        }}
                       >
                         Remove
                       </button>
@@ -148,12 +159,14 @@ export default function SettingsPage() {
                     </div>
                     {act
                       ? <span className="pill pill-low"><span className="pdot" />Active</span>
-                      : <button className="btn btn-secondary btn-sm">Configure</button>}
+                      : <ComingSoonButton className="btn btn-secondary btn-sm" reason="Greenhouse configuration coming soon">Configure</ComingSoonButton>}
                   </div>
                 ))}
-                <button className="btn btn-tertiary" style={{ alignSelf: 'flex-start', marginTop: 6 }}>
-                  <Icon name="plus" size={15} /> Add greenhouse
-                </button>
+                <div style={{ alignSelf: 'flex-start', marginTop: 6 }}>
+                  <ComingSoonButton className="btn btn-tertiary" reason="Adding greenhouses coming soon">
+                    <Icon name="plus" size={15} /> Add greenhouse
+                  </ComingSoonButton>
+                </div>
               </div>
             </div>
           )}
@@ -215,15 +228,17 @@ export default function SettingsPage() {
               <div className="field"><label>Display name</label><input className="input" defaultValue="Leader" /></div>
               <div className="field"><label>Email</label><input className="input" defaultValue="leader@hofgut-gruenwald.de" /></div>
               <div style={{ display: 'flex', gap: 12 }}>
-                <button className="btn btn-primary">Save</button>
-                <button className="btn btn-tertiary" style={{ color: 'var(--negative)', borderColor: 'var(--negative)' }}>
+                <button className="btn btn-primary" onClick={() => setToast('Account updated')}>Save</button>
+                <ComingSoonButton className="btn btn-tertiary" reason="Sign-out coming soon" style={{ color: 'var(--negative)', borderColor: 'var(--negative)' }}>
                   <Icon name="signout" size={16} /> Sign out
-                </button>
+                </ComingSoonButton>
               </div>
             </div>
           )}
         </div>
       </div>
+
+      {toast && <Toast message={toast} onDismiss={() => setToast(null)} />}
     </div>
   )
 }

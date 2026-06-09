@@ -1,0 +1,13 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "vigil-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "cwd": "vigil-app/apps/web",
+      "autoPort": true,
+      "port": 3000
+    }
+  ]
+}
