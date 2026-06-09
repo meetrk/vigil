@@ -387,11 +387,11 @@ body {
 /* ============================================================
    Right slide panel
    ============================================================ */
-.panel-scrim { position: absolute; inset: 0; background: rgba(14,15,12,0.32); z-index: 50; animation: fade .2s; }
+.panel-scrim { position: fixed; inset: 0; background: rgba(14,15,12,0.32); z-index: 60; animation: fade .2s; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .panel {
-  position: absolute; top: 0; right: 0; bottom: 0; width: 384px; background: var(--canvas);
-  box-shadow: var(--sh-panel); z-index: 51; display: flex; flex-direction: column;
+  position: fixed; top: 0; right: 0; bottom: 0; height: 100vh; width: 384px; max-width: 100vw; background: var(--canvas);
+  box-shadow: var(--sh-panel); z-index: 61; display: flex; flex-direction: column;
   animation: slideright .28s cubic-bezier(.2,.8,.2,1);
 }
 @keyframes slideright { from { transform: translateX(100%); } to { transform: none; } }
@@ -421,9 +421,9 @@ body {
 .th-what { font-size: 13.5px; font-weight: 500; }
 
 /* scatter chart */
-.scatter { height: 130px; border-radius: var(--r-md); background: var(--canvas-soft); position: relative; overflow: hidden; padding: 8px; }
-.scatter .axis { position: absolute; left: 8px; right: 8px; border-top: 1px dashed var(--border-strong); }
-.scatter .dot { position: absolute; width: 9px; height: 9px; border-radius: 99px; transform: translate(-50%, 50%); border: 1.5px solid #fff; }
+.scatter { height: 150px; border-radius: var(--r-md); background: var(--canvas-soft); position: relative; overflow: hidden; }
+.scatter .axis { position: absolute; left: 14px; right: 42px; border-top: 1px dashed var(--border-strong); }
+.scatter .dot { position: absolute; width: 10px; height: 10px; border-radius: 99px; transform: translate(-50%, 50%); border: 2px solid var(--card); }
 
 /* ============================================================
    Modal (Task Composer)

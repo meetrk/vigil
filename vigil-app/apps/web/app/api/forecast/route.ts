@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
-import { db, forecast_snapshots } from '@vigil/db'
+import { db, forecast_snapshots, isDbConfigured } from '@vigil/db'
 import { desc } from 'drizzle-orm'
 
 export async function GET() {
+  if (!isDbConfigured) return NextResponse.json([])
   try {
     const rows = await db
       .select()

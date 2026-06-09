@@ -1,5 +1,7 @@
 'use client'
 
+import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import type { Zone, Detection, TreatmentLog, TreatmentTask } from '@vigil/types'
 import { Icon } from './Icons'
 import { RiskPill } from './RiskPill'
@@ -42,6 +44,8 @@ interface ZoneDetailPanelProps {
   detections: Detection[]
   logs: TreatmentLog[]
   tasks: TreatmentTask[]
+  /** Explicit risk score (0–100). When provided, overrides the detection-derived score. */
+  riskScore?: number
   onClose: () => void
   onAssignTask: () => void
 }
@@ -51,12 +55,29 @@ export function ZoneDetailPanel({
   detections,
   logs,
   tasks,
+  riskScore: riskScoreProp,
   onClose,
   onAssignTask,
 }: ZoneDetailPanelProps) {
+  // Lock background scroll while the panel is open (the dashboard scroller is `.content`).
+  useEffect(() => {
+    const scroller = document.querySelector('.content') as HTMLElement | null
+    const prevContent = scroller?.style.overflow
+    const prevBody = document.body.style.overflow
+    if (scroller) scroller.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    return () => {
+      if (scroller) scroller.style.overflow = prevContent ?? ''
+      document.body.style.overflow = prevBody
+    }
+  }, [])
+
   const zoneDetections = detections.filter((d) => d.zone_id === zone.id)
-  const riskScore = computeRiskScore(zoneDetections)
-  const topSeverity = getTopSeverity(zoneDetections)
+  const riskScore = riskScoreProp ?? computeRiskScore(zoneDetections)
+  const topSeverity: Severity =
+    riskScoreProp != null
+      ? riskScoreProp >= 70 ? 'high' : riskScoreProp >= 40 ? 'medium' : 'low'
+      : getTopSeverity(zoneDetections)
   const recentDetections = [...zoneDetections]
     .sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime())
     .slice(0, 5)
@@ -92,7 +113,10 @@ export function ZoneDetailPanel({
     .filter((d) => now - new Date(d.ts).getTime() < thirtyDaysMs)
     .sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime())
 
-  return (
+  // Portal to <body> so the fixed panel escapes the transformed `.content-inner`
+  // (the page-transition animation leaves a transform that would otherwise anchor it).
+  if (typeof document === 'undefined') return null
+  return createPortal(
     <>
       <div className="panel-scrim" onClick={onClose} />
       <div className="panel">
@@ -175,13 +199,17 @@ export function ZoneDetailPanel({
         <div className="panel-body">
           <div className="panel-sec-label">Detections — last 30 days</div>
           <div className="scatter">
-            <div className="axis" style={{ top: '30%' }} />
-            <div className="axis" style={{ top: '60%' }} />
+            {/* severity bands + right-side labels */}
+            <div className="axis" style={{ bottom: '78%' }} />
+            <div className="axis" style={{ bottom: '50%' }} />
+            <div className="axis" style={{ bottom: '22%' }} />
+            {([['High', 78, 'var(--risk-high)'], ['Med', 50, 'var(--risk-med)'], ['Low', 22, 'var(--risk-low)']] as [string, number, string][]).map(([lbl, yy, c]) => (
+              <span key={lbl} style={{ position: 'absolute', right: 12, bottom: `calc(${yy}% - 7px)`, fontSize: 10, fontWeight: 700, color: c, letterSpacing: '.02em' }}>{lbl}</span>
+            ))}
             {scatterDetections.map((d, i) => {
-              const x = scatterDetections.length > 1
-                ? (i / (scatterDetections.length - 1)) * 100
-                : 50
-              const y = d.severity === 'high' ? 75 : d.severity === 'medium' ? 45 : 20
+              const n = scatterDetections.length
+              const x = 8 + (n > 1 ? i / (n - 1) : 0.5) * 78 // inset 8%–86% so dots stay inside the box
+              const y = d.severity === 'high' ? 78 : d.severity === 'medium' ? 50 : 22
               const color =
                 d.severity === 'high'
                   ? 'var(--risk-high)'
@@ -286,6 +314,7 @@ export function ZoneDetailPanel({
           </button>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   )
 }

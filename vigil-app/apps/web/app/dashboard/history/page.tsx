@@ -110,6 +110,26 @@ export default function HistoryPage() {
   const hasFilters = Object.entries(filters).some(([, v]) => v !== 'all')
   const toggle = (id: string) => setExpanded((prev) => (prev === id ? null : id))
 
+  function exportCsv() {
+    if (filtered.length === 0) return
+    const headers = ['Date', 'Zone', 'Treatment', 'Product', 'Worker', 'Status', 'Location', 'Notes']
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
+    const lines = filtered.map((h) => {
+      const w = WORKERS.find((x) => x.id === h.worker)?.name ?? h.worker
+      const status = STATUS_MAP[h.status]?.[0] ?? h.status
+      return [h.date, `Row ${h.zone}`, h.treatment, h.product, w, status, h.gps, h.note].map(esc).join(',')
+    })
+    const csv = [headers.map(esc).join(','), ...lines].join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `vigil-action-history-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="content-inner">
       <div className="page-head">
@@ -117,7 +137,7 @@ export default function HistoryPage() {
           <div className="page-title">Action History</div>
           <div className="page-sub">Audit log of every treatment applied across the greenhouse.</div>
         </div>
-        <button className="btn btn-tertiary">
+        <button className="btn btn-tertiary" onClick={exportCsv} disabled={filtered.length === 0} title={filtered.length === 0 ? 'No records to export' : `Export ${filtered.length} record${filtered.length > 1 ? 's' : ''} as CSV`}>
           <Icon name="download" size={16} /> Export CSV
         </button>
       </div>

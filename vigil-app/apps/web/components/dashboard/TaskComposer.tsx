@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import type { Zone } from '@vigil/types'
 import { Icon } from './Icons'
 
@@ -37,12 +38,27 @@ export function TaskComposer({
   const [priority, setPriority] = useState<'normal' | 'urgent'>('normal')
   const [notes, setNotes] = useState('')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Lock background scroll while the modal is open (the dashboard scroller is `.content`).
+  useEffect(() => {
+    const scroller = document.querySelector('.content') as HTMLElement | null
+    const prevContent = scroller?.style.overflow
+    const prevBody = document.body.style.overflow
+    if (scroller) scroller.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    return () => {
+      if (scroller) scroller.style.overflow = prevContent ?? ''
+      document.body.style.overflow = prevBody
+    }
+  }, [])
 
   const canSubmit = zoneId && pest && treatment && worker
 
   async function handleSubmit() {
-    if (!canSubmit) return
+    if (!canSubmit || loading) return
     setLoading(true)
+    setError(null)
     try {
       const res = await fetch('/api/tasks', {
         method: 'POST',
@@ -56,16 +72,23 @@ export function TaskComposer({
           priority,
         }),
       })
-      if (res.ok) {
-        onSuccess(worker)
-        onClose()
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(data.error ?? 'Could not assign task. Please try again.')
       }
+      onSuccess(worker)
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not assign task. Please try again.')
     } finally {
       setLoading(false)
     }
   }
 
-  return (
+  // Portal to <body> so the fixed, centered modal escapes the transformed `.content-inner`
+  // (otherwise it anchors to the document and appears off-screen when scrolled down).
+  if (typeof document === 'undefined') return null
+  return createPortal(
     <div className="modal-scrim" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
@@ -185,7 +208,12 @@ export function TaskComposer({
           </div>
         </div>
 
-        <div className="modal-foot">
+        <div className="modal-foot" style={{ justifyContent: error ? 'space-between' : 'flex-end' }}>
+          {error && (
+            <span style={{ color: 'var(--negative)', fontSize: 13, fontWeight: 600, marginRight: 'auto' }}>
+              {error}
+            </span>
+          )}
           <button className="btn btn-ghost" onClick={onClose}>
             Cancel
           </button>
@@ -199,6 +227,7 @@ export function TaskComposer({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

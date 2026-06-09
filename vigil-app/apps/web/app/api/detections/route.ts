@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db, detections } from '@vigil/db'
+import { db, detections, isDbConfigured } from '@vigil/db'
 import { eq, gte, and } from 'drizzle-orm'
 
 export async function GET(req: NextRequest) {
+  if (!isDbConfigured) return NextResponse.json([])
   try {
     const url = new URL(req.url)
     const since = url.searchParams.get('since')
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isDbConfigured) return NextResponse.json({ id: crypto.randomUUID(), demo: true }, { status: 201 })
   try {
     const body = await req.json() as {
       zone_id: string

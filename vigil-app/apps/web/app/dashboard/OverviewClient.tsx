@@ -212,7 +212,7 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
       </div>
 
       {/* 3-col: health gauge + detection trend + detection mix */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr 1fr', gap: 16, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr)', gap: 16, marginBottom: 16 }}>
         <div className="card chart-card">
           <div className="sec-head"><div><div className="sec-title">Greenhouse Health</div><div className="sec-sub">{HEALTH.sub}</div></div></div>
           <div style={{ display: 'grid', placeItems: 'center', marginTop: 8 }}>

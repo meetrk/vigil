@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db, treatment_logs, treatment_tasks } from '@vigil/db'
+import { db, treatment_logs, treatment_tasks, isDbConfigured } from '@vigil/db'
 import { eq } from 'drizzle-orm'
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!isDbConfigured) return new NextResponse(null, { status: 204 })
   try {
     const { id: task_id } = await params
     const body = await req.json() as {

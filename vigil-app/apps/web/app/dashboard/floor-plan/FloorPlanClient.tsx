@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, useMemo } from 'react'
 import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@vigil/types'
 import { ZoneDetailPanel } from '@/components/dashboard/ZoneDetailPanel'
 import { TaskComposer } from '@/components/dashboard/TaskComposer'
@@ -13,6 +13,7 @@ function buildDemoZones(): Zone[] {
   for (let i = 0; i < COLS * ROWS; i++) {
     const num = i + 1
     const col = i % COLS, row = Math.floor(i / COLS)
+    const coord = `${String.fromCharCode(65 + col)}${row + 1}` // e.g. A1, B1, … G6
     const padX = 3, padY = 4, gapX = 1.2, gapY = 2
     const w = (100 - padX * 2 - gapX * (COLS - 1)) / COLS
     const h = (100 - padY * 2 - gapY * (ROWS - 1)) / ROWS
@@ -20,8 +21,8 @@ function buildDemoZones(): Zone[] {
       id: `z${num}`,
       greenhouse_id: 'demo',
       floor_plan_id: 'demo',
-      label: `Row ${num}`,
-      tag_code: `GH-A-${String(num).padStart(2, '0')}`,
+      label: coord,
+      tag_code: `GH-${coord}`,
       x: padX + col * (w + gapX),
       y: padY + row * (h + gapY),
       w, h,
@@ -36,18 +37,72 @@ const DEMO_RISK: Record<string, number> = {
 function demoRisk(zoneId: string): number {
   return DEMO_RISK[zoneId] ?? (5 + ((parseInt(zoneId.replace('z', '')) * 37) % 22))
 }
-function riskBand(score: number): 'high' | 'med' | 'low' {
-  return score >= 70 ? 'high' : score >= 40 ? 'med' : 'low'
+/* Synthesize plausible detections for the demo layout so a clicked zone shows
+   history that matches its heatmap risk score (more & hotter when risk is high). */
+const DEMO_SPECIES = ['Spider mites', 'Whitefly', 'Aphids', 'Thrips', 'Botrytis', 'Powdery mildew', 'Fungus gnats']
+const DEMO_WORKERS = ['Lukas M.', 'Anna B.', 'Sofia K.', 'Jonas R.']
+function buildDemoDetections(zones: Zone[]): Detection[] {
+  const out: Detection[] = []
+  const now = Date.now(), day = 24 * 60 * 60 * 1000
+  for (const z of zones) {
+    const score = demoRisk(z.id)
+    const n = Math.max(1, Math.round(score / 11))
+    let seed = 0
+    for (const ch of z.id) seed = (seed * 31 + ch.charCodeAt(0)) & 0x7fffffff
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+    for (let i = 0; i < n; i++) {
+      const r = rnd()
+      const severity: Detection['severity'] =
+        score >= 70 ? (r < 0.5 ? 'high' : r < 0.85 ? 'medium' : 'low')
+        : score >= 40 ? (r < 0.2 ? 'high' : r < 0.6 ? 'medium' : 'low')
+        : (r < 0.1 ? 'medium' : 'low')
+      const ageDays = Math.floor(rnd() * 30)
+      out.push({
+        id: `${z.id}-d${i}`,
+        zone_id: z.id,
+        confirmed_by: DEMO_WORKERS[Math.floor(rnd() * DEMO_WORKERS.length)],
+        species: DEMO_SPECIES[Math.floor(rnd() * DEMO_SPECIES.length)],
+        confidence: 0.7 + rnd() * 0.29,
+        severity,
+        photo_url: null,
+        voice_note_url: null,
+        ts: new Date(now - ageDays * day - Math.floor(rnd() * day)).toISOString(),
+      })
+    }
+  }
+  return out
 }
-function riskFill(band: 'high' | 'med' | 'low'): string {
-  return band === 'high' ? 'rgba(239,68,68,0.14)' : band === 'med' ? 'rgba(245,158,11,0.14)' : 'rgba(22,163,74,0.12)'
+
+/* Continuous risk heat ramp in our palette: green → lime → yellow → amber → red.
+   Stops mirror --risk-low (#16a34a), --c-yellow (#eab308), --risk-med (#f59e0b)
+   and --risk-high (#ef4444); interpolated for a smooth heatmap gradient. */
+const HEAT_STOPS: [number, [number, number, number]][] = [
+  [0.00, [ 22, 163,  74]], // green  — low
+  [0.40, [132, 204,  22]], // lime-green
+  [0.56, [234, 179,   8]], // yellow
+  [0.70, [245, 158,  11]], // amber
+  [0.85, [239,  68,  68]], // red    — high (reached by ~85 so hotspots read red)
+]
+function heatRgb(score: number): [number, number, number] {
+  const t = Math.max(0, Math.min(1, score / 100))
+  for (let i = 1; i < HEAT_STOPS.length; i++) {
+    const [a, ca] = HEAT_STOPS[i - 1]
+    const [b, cb] = HEAT_STOPS[i]
+    if (t <= b) {
+      const k = (t - a) / (b - a || 1)
+      return [0, 1, 2].map((j) => Math.round(ca[j] + (cb[j] - ca[j]) * k)) as [number, number, number]
+    }
+  }
+  return [239, 68, 68]
 }
-function riskBorder(band: 'high' | 'med' | 'low'): string {
-  return band === 'high' ? '#ef4444' : band === 'med' ? '#f59e0b' : '#22c55e'
+function heatFill(score: number): string { const [r, g, b] = heatRgb(score); return `rgb(${r},${g},${b})` }
+function heatBorder(score: number): string { const [r, g, b] = heatRgb(score); return `rgb(${Math.round(r * 0.8)},${Math.round(g * 0.8)},${Math.round(b * 0.8)})` }
+function heatText(score: number): string {
+  const [r, g, b] = heatRgb(score)
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? 'var(--ink)' : '#ffffff'
 }
-function riskTextColor(band: 'high' | 'med' | 'low'): string {
-  return band === 'high' ? '#ef4444' : band === 'med' ? '#d97706' : '#16a34a'
-}
+// CSS gradient string built from the same stops — keeps the legend bar in sync with the cells.
+const HEAT_GRADIENT = `linear-gradient(90deg, ${HEAT_STOPS.map(([p, c]) => `rgb(${c[0]},${c[1]},${c[2]}) ${Math.round(p * 100)}%`).join(', ')})`
 
 interface FloorPlanClientProps {
   zones: Zone[]
@@ -58,7 +113,12 @@ interface FloorPlanClientProps {
 
 export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: FloorPlanClientProps) {
   const demoMode = dbZones.length === 0
-  const zones    = demoMode ? buildDemoZones() : dbZones
+  const zones    = useMemo(() => (demoMode ? buildDemoZones() : dbZones), [demoMode, dbZones])
+  // In demo mode the API returns no detections, so synthesize some that match each zone's risk.
+  const panelDetections = useMemo(
+    () => (demoMode ? buildDemoDetections(zones) : detections),
+    [demoMode, zones, detections],
+  )
 
   const [selectedZone, setSelectedZone]   = useState<Zone | null>(null)
   const [composerOpen, setComposerOpen]   = useState(false)
@@ -88,12 +148,15 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
       const form = new FormData()
       form.append('image', file)
       const res = await fetch('/api/floor-plan/upload', { method: 'POST', body: form })
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(d.error ?? 'Upload failed. Please try again.')
+      }
       const data = await res.json() as { zones: unknown[] }
       setToast({ message: `Floor plan uploaded · ${data.zones.length} zones extracted` })
       window.location.reload()
-    } catch {
-      setUploadError('Upload failed. Please try again.')
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Upload failed. Please try again.')
     } finally {
       setUploading(false)
     }
@@ -122,32 +185,34 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
           display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px',
           borderBottom: '1px solid var(--border)', background: 'var(--canvas)',
         }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--mute)', textTransform: 'uppercase', letterSpacing: '0.07em' }}>
-            Greenhouse A
-          </span>
+          <span className="eyebrow">Greenhouse A</span>
           <div style={{ flex: 1 }} />
           {/* Layer toggles */}
-          {(['detections', 'treatments'] as const).map((key) => (
-            <button
-              key={key}
-              onClick={() => setLayers((l) => ({ ...l, [key]: !l[key] }))}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6,
-                padding: '6px 12px', borderRadius: 'var(--r-pill)',
-                border: '1px solid var(--border)',
-                background: layers[key] ? 'var(--ink-deep)' : 'var(--canvas)',
-                color: layers[key] ? 'var(--primary)' : 'var(--body)',
-                fontSize: 12.5, fontWeight: 600, cursor: 'pointer',
-                transition: 'all .14s',
-              }}
-            >
-              <span style={{
-                width: 7, height: 7, borderRadius: 99,
-                background: layers[key] ? 'var(--primary)' : 'var(--border-strong)',
-              }} />
-              {key === 'detections' ? 'Detections' : 'Treatments'}
-            </button>
-          ))}
+          {(['detections', 'treatments'] as const).map((key) => {
+            const on = layers[key]
+            return (
+              <button
+                key={key}
+                onClick={() => setLayers((l) => ({ ...l, [key]: !l[key] }))}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 7,
+                  height: 32, padding: '0 13px', cursor: 'pointer',
+                  fontFamily: 'var(--font-body)', fontSize: 12.5, fontWeight: 600,
+                  borderRadius: 'var(--r-pill)',
+                  border: `1px solid ${on ? 'var(--primary)' : 'var(--border-strong)'}`,
+                  background: on ? 'var(--primary-soft)' : 'var(--card)',
+                  color: on ? 'var(--primary-700)' : 'var(--body)',
+                  transition: 'background .14s, border-color .14s, color .14s',
+                }}
+              >
+                <span style={{
+                  width: 7, height: 7, borderRadius: 99,
+                  background: on ? 'var(--primary)' : 'var(--border-strong)',
+                }} />
+                {key === 'detections' ? 'Detections' : 'Treatments'}
+              </button>
+            )
+          })}
           {/* Zoom controls */}
           <div style={{ display: 'flex', gap: 4, marginLeft: 4 }}>
             <button
@@ -156,10 +221,9 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
               title="Zoom out"
               style={{ width: 32, height: 32, fontSize: 17, fontWeight: 700 }}
             >−</button>
-            <span style={{
+            <span className="mono" style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               width: 44, fontSize: 12.5, fontWeight: 700, color: 'var(--body)',
-              fontFamily: 'var(--font-mono, monospace)',
             }}>
               {Math.round(zoom * 100)}%
             </span>
@@ -178,31 +242,31 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
           </div>
         </div>
 
-        {/* Scrollable map area */}
+        {/* Scrollable map area — fixed-aspect viewport; inner scales with zoom */}
         <div
           ref={mapRef}
           style={{
             overflow: 'auto', background: 'var(--map-bg)',
             cursor: 'default', position: 'relative',
+            width: '100%', aspectRatio: '16 / 7',
           }}
         >
-          {/* Inner map that scales with zoom */}
+          {/* Inner map that scales with zoom (height follows via aspect ratio) */}
           <div
             style={{
               position: 'relative',
               width: `${zoom * 100}%`,
               aspectRatio: '16 / 7',
-              minWidth: '100%',
-              backgroundImage: 'linear-gradient(rgba(0,0,0,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.055) 1px, transparent 1px)',
+              backgroundImage: 'linear-gradient(var(--map-grid) 1px, transparent 1px), linear-gradient(90deg, var(--map-grid) 1px, transparent 1px)',
               backgroundSize: '28px 28px',
             }}
           >
-            {/* Zones */}
+            {/* Zones — continuous risk heatmap */}
             {zones.map((z) => {
               if (z.x == null) return null
               const score  = demoRisk(z.id)
-              const band   = riskBand(score)
               const isSel  = selectedZone?.id === z.id
+              const txt    = heatText(score)
               return (
                 <div
                   key={z.id}
@@ -211,36 +275,48 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
                     position: 'absolute',
                     left: z.x + '%', top: z.y + '%',
                     width: (z.w ?? 12) + '%', height: (z.h ?? 14) + '%',
-                    background: riskFill(band),
-                    border: `1.5px solid ${riskBorder(band)}`,
+                    background: heatFill(score),
+                    border: `1px solid ${heatBorder(score)}`,
                     borderRadius: 8,
                     cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    boxShadow: isSel ? `0 0 0 2px var(--ink-deep), 0 4px 12px rgba(0,0,0,0.12)` : '0 1px 3px rgba(0,0,0,0.06)',
+                    boxShadow: isSel ? `0 0 0 2px var(--ink), var(--sh-pop)` : 'var(--sh-card)',
                     transition: 'box-shadow .14s, transform .12s',
-                    transform: isSel ? 'scale(1.03)' : undefined,
+                    transform: isSel ? 'scale(1.04)' : undefined,
                     zIndex: isSel ? 3 : 1,
                   }}
                 >
                   <div style={{ textAlign: 'center', pointerEvents: 'none' }}>
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', lineHeight: 1 }}>
-                      {z.label.replace('Row ', '')}
+                    <div style={{ fontSize: 13, fontWeight: 800, color: txt, lineHeight: 1 }}>
+                      {z.label}
                     </div>
-                    <div style={{ fontSize: 9.5, fontWeight: 600, color: riskTextColor(band), marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                      {band}
+                    <div style={{ fontSize: 11, fontWeight: 700, color: txt, opacity: 0.9, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
+                      {score}%
                     </div>
                   </div>
                 </div>
               )
             })}
+          </div>
+        </div>
 
-            {/* Legend — bottom-left overlay */}
-            <div className="map-legend">
-              {[['#ef4444', 'High risk'], ['#f59e0b', 'Medium'], ['#22c55e', 'Low']].map(([c, l]) => (
-                <span className="lg" key={l}><span className="sw" style={{ background: c }} />{l}</span>
-              ))}
+        {/* Gradient scale legend — below the map */}
+        <div style={{
+          display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap',
+          padding: '14px 18px', borderTop: '1px solid var(--border)', background: 'var(--canvas)',
+        }}>
+          <span className="eyebrow" style={{ flexShrink: 0 }}>Risk level (%)</span>
+          <div style={{ flex: 1, minWidth: 240, maxWidth: 520 }}>
+            <div style={{ height: 12, borderRadius: 'var(--r-pill)', background: HEAT_GRADIENT, border: '1px solid var(--border)' }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11.5, fontWeight: 600 }}>
+              <span style={{ color: 'var(--risk-low-ink)' }}>Low</span>
+              <span style={{ color: 'var(--risk-med-ink)' }}>Moderate</span>
+              <span style={{ color: 'var(--risk-high-ink)' }}>High</span>
             </div>
           </div>
+          <span style={{ fontSize: 12.5, color: 'var(--mute)', fontWeight: 600, flexShrink: 0, marginLeft: 'auto' }}>
+            {flaggedCount} of {zones.length} zones flagged
+          </span>
         </div>
       </div>
 
@@ -255,7 +331,6 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
             {zonesSorted.map((z) => {
               const score = demoRisk(z.id)
-              const band  = riskBand(score)
               const isSel = selectedZone?.id === z.id
               return (
                 <div
@@ -263,26 +338,22 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
                   className="zone-list-row"
                   onClick={() => setSelectedZone(isSel ? null : z)}
                   style={{
-                    cursor: 'pointer',
-                    background: isSel ? 'var(--primary-soft)' : undefined,
-                    border: `1px solid ${isSel ? 'var(--primary)' : 'var(--border)'}`,
-                    borderRadius: 10,
+                    background: isSel ? 'var(--primary-soft)' : 'var(--card)',
+                    borderColor: isSel ? 'var(--primary)' : 'var(--border)',
                   }}
                 >
                   <div className="zl-left">
-                    <span
-                      className="zl-tag"
-                      style={{ background: riskBorder(band), fontSize: 10, color: '#fff', minWidth: 28, textAlign: 'center' }}
-                    >
-                      {z.label.replace('Row ', '')}
+                    <span className="zl-tag" style={{ background: heatFill(score), color: heatText(score) }}>
+                      {z.label}
                     </span>
                     <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>{z.label}</div>
-                      <div style={{ fontSize: 11, color: 'var(--mute)', fontFamily: 'monospace' }}>{z.tag_code}</div>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>Zone {z.label}</div>
+                      <div className="mono" style={{ fontSize: 11, color: 'var(--mute)' }}>{z.tag_code}</div>
                     </div>
                   </div>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: riskBorder(band), textTransform: 'uppercase' }}>
-                    {band}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
+                    <span style={{ width: 9, height: 9, borderRadius: 99, background: heatFill(score) }} />
+                    <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{score}%</span>
                   </span>
                 </div>
               )
@@ -295,21 +366,21 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
           {/* Upload dropzone */}
           <div
             className={'card dropzone' + (dragOver ? ' over' : '')}
-            style={{ padding: '22px 18px', gap: 8 }}
+            style={{ padding: '40px 24px' }}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
             onDragLeave={() => setDragOver(false)}
             onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) uploadFloorPlan(f) }}
             onClick={() => fileInputRef.current?.click()}
           >
-            <div className="dz-ic" style={{ width: 42, height: 42 }}>
+            <div className="dz-ic">
               {uploading
-                ? <div style={{ width: 22, height: 22, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: 99, animation: 'spin .8s linear infinite' }} />
-                : <Icon name="upload" size={20} />}
+                ? <div style={{ width: 24, height: 24, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: 99, animation: 'spin .8s linear infinite' }} />
+                : <Icon name="upload" size={24} />}
             </div>
-            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>
+            <div className="display" style={{ fontSize: 15 }}>
               {uploading ? 'Extracting zones…' : 'Upload floor plan'}
             </div>
-            <p style={{ fontSize: 12, color: uploadError ? 'var(--risk-high)' : 'var(--mute)', margin: 0 }}>
+            <p style={{ fontSize: 12.5, color: uploadError ? 'var(--risk-high)' : 'var(--mute)', margin: 0 }}>
               {uploadError ?? 'JPG or PNG · overhead angle'}
             </p>
             <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" style={{ display: 'none' }}
@@ -326,7 +397,8 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
       {selectedZone && (
         <ZoneDetailPanel
           zone={selectedZone}
-          detections={detections}
+          detections={panelDetections}
+          riskScore={demoMode ? demoRisk(selectedZone.id) : undefined}
           logs={logs}
           tasks={tasks}
           onClose={() => setSelectedZone(null)}

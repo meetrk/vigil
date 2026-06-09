@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db, zones } from '@vigil/db'
+import { db, zones, isDbConfigured } from '@vigil/db'
 import { eq } from 'drizzle-orm'
 
 export async function GET(req: NextRequest) {
+  // Demo mode: return no zones so the dashboard falls back to its built-in demo layout.
+  if (!isDbConfigured) return NextResponse.json([])
   try {
     const url = new URL(req.url)
     const tag_code = url.searchParams.get('tag_code')

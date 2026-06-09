@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { db, detections, forecast_snapshots } from '@vigil/db'
+import { db, detections, forecast_snapshots, isDbConfigured } from '@vigil/db'
 
 // ── Logistic-growth model params (PRD Section 7) ─────────────
 const K: Record<string, number> = {
@@ -27,6 +27,8 @@ function computeEta(N0: number, species: string): number {
 }
 
 export async function POST() {
+  // Demo mode (no DB): nothing to recompute, but report success so the UI can refresh.
+  if (!isDbConfigured) return NextResponse.json({ computed: 0, demo: true })
   try {
     // Pull all detections
     const allDetections = await db.select().from(detections)

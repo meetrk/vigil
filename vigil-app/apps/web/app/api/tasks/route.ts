@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db, treatment_tasks } from '@vigil/db'
+import { db, treatment_tasks, isDbConfigured } from '@vigil/db'
 import { eq } from 'drizzle-orm'
 
 export async function GET(req: NextRequest) {
+  if (!isDbConfigured) return NextResponse.json([])
   try {
     const url = new URL(req.url)
     const assigned_to = url.searchParams.get('assigned_to')
@@ -22,6 +23,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // Demo mode (no DB): acknowledge the assignment so the composer flow completes.
+  if (!isDbConfigured) return NextResponse.json({ id: crypto.randomUUID(), demo: true }, { status: 201 })
   try {
     const body = await req.json() as {
       zone_id: string

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { put } from '@vercel/blob'
 import { generateText, Output, gateway } from 'ai'
 import { z } from 'zod'
-import { db, floor_plans, zones, greenhouses } from '@vigil/db'
+import { db, floor_plans, zones, greenhouses, isDbConfigured } from '@vigil/db'
 import { eq } from 'drizzle-orm'
 
 const ZoneExtractionSchema = z.object({
@@ -22,6 +22,12 @@ function slugify(label: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isDbConfigured) {
+    return NextResponse.json(
+      { error: 'Floor plan upload is unavailable in demo mode — configure a database, Blob store, and AI Gateway.' },
+      { status: 503 },
+    )
+  }
   try {
     const form = await req.formData()
     const file = form.get('image') as File | null

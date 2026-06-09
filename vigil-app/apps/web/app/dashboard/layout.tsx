@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { ComingSoonButton } from '@/components/dashboard/ComingSoonButton'
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: 'overview' },
@@ -90,7 +91,7 @@ function Sidebar({ pathname }: { pathname: string }) {
       </nav>
 
       <div className="sb-foot">
-        <div className="sb-signout">
+        <div className="sb-signout" title="Sign-out — coming soon" aria-disabled="true" style={{ cursor: 'not-allowed', opacity: 0.6 }}>
           <Icon name="signout" size={16} />
           Sign out
         </div>
@@ -107,15 +108,14 @@ function Topbar() {
         <input placeholder="Search rows, pests, tasks…" />
       </div>
       <div className="tb-right">
-        <button className="tb-icon-btn" title="AI Assistant">
+        <ComingSoonButton className="tb-icon-btn" reason="AI assistant — coming soon" style={{ opacity: 0.5 }}>
           <Icon name="sparkle" size={18} />
-        </button>
-        <button className="tb-icon-btn" title="Notifications">
+        </ComingSoonButton>
+        <ComingSoonButton className="tb-icon-btn" reason="Notifications — coming soon" style={{ opacity: 0.5 }}>
           <Icon name="bell" size={18} />
-          <span className="tb-badge"></span>
-        </button>
+        </ComingSoonButton>
         <div className="tb-sep"></div>
-        <div className="tb-user">
+        <div className="tb-user" title="Profile menu — coming soon" aria-disabled="true" style={{ cursor: 'not-allowed' }}>
           <div className="tb-avatar">LE</div>
           <div>
             <div className="nm">Leader</div>

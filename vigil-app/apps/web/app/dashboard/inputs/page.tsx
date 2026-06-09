@@ -3,6 +3,24 @@
 import { Icon } from '../../../components/dashboard/Icons'
 import { AreaLineChart } from '../../../components/dashboard/charts'
 import { GaugeMeter, DivergingBars } from '../../../components/dashboard/inputCharts'
+import { ComingSoonButton } from '../../../components/dashboard/ComingSoonButton'
+
+function exportPesticideLog() {
+  const headers = ['Product', 'Chemical', 'Target', 'Category', 'Used', 'Unit', 'Limit', '% of limit', 'Spend (€)', 'Last applied']
+  const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
+  const lines = PESTICIDES.map((p) =>
+    [p.name, p.chem, p.target, p.cat, p.used, p.unit, p.limit, `${p.pctLimit}%`, p.spend, p.lastApplied].map(esc).join(','),
+  )
+  const csv = [headers.map(esc).join(','), ...lines].join('\r\n')
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `vigil-pesticide-log-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
 
 /* ---- Demo data ---- */
 const PESTICIDES = [
@@ -59,13 +77,13 @@ function PesticideCard({ p }: { p: typeof PESTICIDES[0] }) {
             <span className={`pill pill-${band}`} style={{ fontSize: 11 }}>
               {near && <span className="pdot" />}{note}
             </span>
-            {near && <button className="ask-ai-link"><Icon name="sparkle" size={13} /> Ask AI</button>}
+            {near && <ComingSoonButton className="ask-ai-link" reason="AI assistant coming soon" style={{ opacity: 0.6 }}><Icon name="sparkle" size={13} /> Ask AI</ComingSoonButton>}
           </span>
           <span style={{ fontSize: 12, color: 'var(--mute)', whiteSpace: 'nowrap' }}>€{p.price.toFixed(2)}/{p.unit}</span>
         </div>
         <div style={{ fontSize: 12, color: 'var(--mute)', marginTop: 4 }}>Last applied: {p.lastApplied}</div>
       </div>
-      <button className="btn btn-secondary btn-sm" style={{ width: '100%', justifyContent: 'center', marginTop: 2 }}>Log application</button>
+      <ComingSoonButton className="btn btn-secondary btn-sm" reason="Logging applications coming soon" block style={{ marginTop: 2 }}>Log application</ComingSoonButton>
     </div>
   )
 }
@@ -87,8 +105,8 @@ export default function InputsPage() {
           <div className="page-sub">Track chemical usage, cost, regulatory limits and pH balancing across the greenhouse.</div>
         </div>
         <div className="page-head-actions">
-          <button className="btn btn-tertiary"><Icon name="download" size={16} /> Export log</button>
-          <button className="btn btn-primary"><Icon name="plus" size={16} /> Log application</button>
+          <button className="btn btn-tertiary" onClick={exportPesticideLog} title="Export pesticide log as CSV"><Icon name="download" size={16} /> Export log</button>
+          <ComingSoonButton className="btn btn-primary" reason="Logging applications coming soon"><Icon name="plus" size={16} /> Log application</ComingSoonButton>
         </div>
       </div>
 
@@ -210,8 +228,8 @@ export default function InputsPage() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: 10 }}>
-          <button className="btn btn-secondary"><Icon name="sparkle" size={16} /> Ask AI</button>
-          <button className="btn btn-primary"><Icon name="users" size={16} /> Ask an Expert</button>
+          <ComingSoonButton className="btn btn-secondary" reason="AI assistant coming soon"><Icon name="sparkle" size={16} /> Ask AI</ComingSoonButton>
+          <ComingSoonButton className="btn btn-primary" reason="Expert escalation coming soon"><Icon name="users" size={16} /> Ask an Expert</ComingSoonButton>
         </div>
       </div>
     </div>
