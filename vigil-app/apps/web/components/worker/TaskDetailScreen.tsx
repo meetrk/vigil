@@ -16,16 +16,20 @@ interface TaskDetailScreenProps {
 
 function ZoneMiniMap({ zones, targetId }: { zones: Zone[]; targetId: string }) {
   if (!zones.length) return null
-  const maxX = Math.max(...zones.map((z) => z.x + z.w))
-  const maxY = Math.max(...zones.map((z) => z.y + z.h))
-  const pad = 3
+  const PAD = 3
+  const minX = Math.max(0, Math.min(...zones.map((z) => z.x)) - PAD)
+  const minY = Math.max(0, Math.min(...zones.map((z) => z.y)) - PAD)
+  const maxX = Math.max(...zones.map((z) => z.x + z.w)) + PAD
+  const maxY = Math.max(...zones.map((z) => z.y + z.h)) + PAD
+  const spanW = maxX - minX
+  const spanH = maxY - minY
   return (
     <svg
-      viewBox={`${-pad} ${-pad} ${maxX + pad * 2} ${maxY + pad * 2}`}
+      viewBox={`${minX} ${minY} ${spanW} ${spanH}`}
       style={{ width: '100%', borderRadius: 12, display: 'block' }}
       aria-hidden="true"
     >
-      <rect x={-pad} y={-pad} width={maxX + pad * 2} height={maxY + pad * 2} fill="#e8ebe6" rx={2} />
+      <rect x={minX} y={minY} width={spanW} height={spanH} fill="#e8ebe6" rx={2} />
       {zones.map((z) => {
         const isTarget = z.id === targetId
         return (
