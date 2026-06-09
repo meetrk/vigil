@@ -20,21 +20,16 @@ flowchart TB
         gateway["Vercel AI Gateway\nvision model"]
     end
 
-    subgraph clerk["Clerk"]
-        auth["Clerk Auth\nroles: leader | worker\nJWT on every API call"]
-    end
-
     subgraph neon["Neon Postgres"]
         db["Neon DB\nDrizzle ORM schema"]
     end
 
-    cap -->|"HTTP + Clerk JWT"| api
+    cap -->|"HTTP"| api
     droutes -->|"server components / actions"| api
     api -->|"Drizzle queries"| db
     api -->|"upload / signed URLs"| blob
     api -->|"floor plan image (multipart)"| gateway
     gateway -->|"zone polygons { label x y w h }[]"| api
-    api -->|"JWT verify + role check"| auth
     cron -->|"POST"| api
 ```
 
@@ -47,16 +42,16 @@ flowchart TB
 | `/dashboard/*` routes | Leader flow: overview, floor plan, forecast, campaigns, history, settings | `/api/*` via server components + server actions |
 | `/api/floor-plan/upload` | Accepts image → Vercel Blob → AI Gateway → zone extraction → DB upsert | Blob, AI Gateway, Neon |
 | `/api/detections` | Ingest detection (photo + voice → Blob), write Detection row, trigger forecast compute | Blob, Neon, `/api/forecast/compute` |
-| `/api/tasks` | CRUD for TreatmentTask; role-scoped (workers see own, leaders see all) | Neon, Clerk |
+| `/api/tasks` | CRUD for TreatmentTask; role-scoped (workers see own, leaders see all) — role check deferred until auth is added | Neon |
 | `/api/forecast/compute` | Logistic-growth model per zone+species; upserts ForecastSnapshot | Neon |
 | Vercel Cron | Fires `/api/forecast/compute` at 06:00 UTC daily | `/api/forecast/compute` |
 
 ## Auth rules
 
-Every route handler calls `auth()` (Clerk) and checks `role` before returning data.
+**Deferred for the demo deploy.** Phase 5 ships with open routes — no JWT validation, no role checks. The plan below describes the post-demo Clerk integration.
 
 | Role | Can call |
 |---|---|
 | `worker` | `GET /api/zones`, `POST /api/detections`, `GET /api/tasks` (own), `PATCH /api/tasks/:id`, `POST /api/tasks/:id/log` |
 | `leader` | All of the above + `POST /api/floor-plan/upload`, `POST /api/tasks`, `GET /api/forecast`, `GET /api/detections` (all) |
-| Internal (cron) | `POST /api/forecast/compute` (shared secret header, no Clerk JWT) |
+| Internal (cron) | `POST /api/forecast/compute` (shared secret header) |
