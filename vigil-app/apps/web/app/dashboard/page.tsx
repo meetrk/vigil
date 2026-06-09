@@ -1,10 +1,10 @@
 import { OverviewClient } from './OverviewClient'
 import type { Zone, Detection, TreatmentTask } from '@vigil/types'
+import { appBaseUrl } from '@/lib/app-url'
 
 async function getZones(): Promise<Zone[]> {
   try {
-    const base = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
-    const res = await fetch(`${base}/api/zones`, { cache: 'no-store' })
+    const res = await fetch(`${appBaseUrl}/api/zones`, { cache: 'no-store' })
     if (!res.ok) return []
     return res.json()
   } catch {
@@ -14,8 +14,7 @@ async function getZones(): Promise<Zone[]> {
 
 async function getDetections(): Promise<Detection[]> {
   try {
-    const base = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
-    const res = await fetch(`${base}/api/detections`, { cache: 'no-store' })
+    const res = await fetch(`${appBaseUrl}/api/detections`, { cache: 'no-store' })
     if (!res.ok) return []
     return res.json()
   } catch {
@@ -25,8 +24,7 @@ async function getDetections(): Promise<Detection[]> {
 
 async function getTasks(): Promise<TreatmentTask[]> {
   try {
-    const base = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
-    const res = await fetch(`${base}/api/tasks`, { cache: 'no-store' })
+    const res = await fetch(`${appBaseUrl}/api/tasks`, { cache: 'no-store' })
     if (!res.ok) return []
     return res.json()
   } catch {
