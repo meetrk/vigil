@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { AssignmentCard, buildAssignments, type Assignment } from './AssignmentCard'
-import { QRScanScreen } from './QRScanScreen'
 import { LiveWalkScreen } from './LiveWalkScreen'
 import { PestSheet } from './PestSheet'
 import { SuccessToast } from './SuccessToast'
@@ -11,7 +10,6 @@ import type { Zone, Detection } from '@/lib/types'
 
 type Screen =
   | { name: 'list' }
-  | { name: 'qr_scan'; assignment: Assignment }
   | { name: 'live_walk'; zone: Zone }
   | { name: 'pest_sheet'; zone: Zone; photo?: { uri: string; file: File } }
   | { name: 'success'; species: string; zoneLabel: string }
@@ -65,24 +63,6 @@ export function ScoutTab() {
   useEffect(() => {
     fetchData()
   }, [fetchData])
-
-  async function resolveTagCode(tagCode: string): Promise<Zone | null> {
-    const res = await fetch(`/api/zones?tag_code=${encodeURIComponent(tagCode)}`)
-    if (!res.ok) return null
-    const data = await res.json()
-    return Array.isArray(data) ? data[0] ?? null : data
-  }
-
-  async function handleQRScanned(tagCode: string) {
-    if (screen.name !== 'qr_scan') return
-    const zone = await resolveTagCode(tagCode)
-    if (zone) {
-      setScreen({ name: 'live_walk', zone })
-    } else {
-      // Tag not found — warn and stay on scanner
-      alert(`Tag "${tagCode}" not found. Check the row number.`)
-    }
-  }
 
   async function handleLogged(
     species: string,
@@ -169,23 +149,13 @@ export function ScoutTab() {
                 <AssignmentCard
                   key={a.zone.id}
                   assignment={a}
-                  onStart={(assignment) => setScreen({ name: 'qr_scan', assignment })}
+                  onStart={(assignment) => setScreen({ name: 'live_walk', zone: assignment.zone })}
                 />
               ))}
             </div>
           )}
         </div>
       </div>
-    )
-  }
-
-  if (screen.name === 'qr_scan') {
-    return (
-      <QRScanScreen
-        zoneLabel={screen.assignment.zone.label}
-        onScanned={handleQRScanned}
-        onBack={() => setScreen({ name: 'list' })}
-      />
     )
   }
 
