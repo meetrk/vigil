@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { ComingSoonButton } from '@/components/dashboard/ComingSoonButton'
+import { useState, useRef, useEffect } from 'react'
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: 'overview' },
@@ -100,7 +100,50 @@ function Sidebar({ pathname }: { pathname: string }) {
   )
 }
 
+const DEMO_NOTIFS = [
+  { id: 1, title: 'High severity detection', body: 'Row 12 — Botrytis cinerea (HIGH)', time: '2h ago', read: false },
+  { id: 2, title: 'Critical zone alert',    body: 'Row 9 — Spider Mites spreading',   time: '3h ago', read: false },
+  { id: 3, title: 'Task assigned',          body: 'Anna K. → Row 12 fungicide',        time: '4h ago', read: false },
+  { id: 4, title: 'Forecast recomputed',    body: '2 zones cross threshold in <6 days', time: '6h ago', read: true },
+]
+
+const AI_INSIGHTS = [
+  { icon: '🔴', title: 'Immediate action required', body: 'Row 12 Botrytis cinerea has exceeded treatment threshold. Apply fungicide within 24 h to prevent spread to adjacent rows.' },
+  { icon: '🟡', title: 'Watch: Spider Mites spreading', body: 'Row 9 shows accelerating Spider Mite activity (0.20/day growth). Biocontrol release recommended within 6 days.' },
+  { icon: '🟢', title: '8 zones clear', body: 'Rows 2, 5, 8, 10, 11 and adjacent zones show low pest pressure. Continue scheduled monitoring.' },
+]
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" width={18} height={18}>
+      <path d="M18 6L6 18M6 6l12 12" />
+    </svg>
+  )
+}
+
 function Topbar() {
+  const [notifOpen, setNotifOpen]   = useState(false)
+  const [aiOpen, setAiOpen]         = useState(false)
+  const [readIds, setReadIds]       = useState<Set<number>>(new Set([4]))
+  const notifRef                    = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!notifOpen) return
+    function onOutside(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false)
+    }
+    document.addEventListener('mousedown', onOutside)
+    return () => document.removeEventListener('mousedown', onOutside)
+  }, [notifOpen])
+
+  const unread = DEMO_NOTIFS.filter((n) => !readIds.has(n.id)).length
+
+  function openNotif() {
+    setNotifOpen((v) => !v)
+    setReadIds(new Set(DEMO_NOTIFS.map((n) => n.id)))
+  }
+
   return (
     <header className="topbar">
       <div className="tb-search">
@@ -108,14 +151,51 @@ function Topbar() {
         <input placeholder="Search rows, pests, tasks…" />
       </div>
       <div className="tb-right">
-        <ComingSoonButton className="tb-icon-btn" reason="AI assistant — coming soon" style={{ opacity: 0.5 }}>
+        {/* AI assistant */}
+        <button className="tb-icon-btn" onClick={() => setAiOpen(true)} title="AI pest advisor">
           <Icon name="sparkle" size={18} />
-        </ComingSoonButton>
-        <ComingSoonButton className="tb-icon-btn" reason="Notifications — coming soon" style={{ opacity: 0.5 }}>
-          <Icon name="bell" size={18} />
-        </ComingSoonButton>
-        <div className="tb-sep"></div>
-        <div className="tb-user" title="Profile menu — coming soon" aria-disabled="true" style={{ cursor: 'not-allowed' }}>
+        </button>
+
+        {/* Notifications */}
+        <div ref={notifRef} style={{ position: 'relative' }}>
+          <button className="tb-icon-btn" onClick={openNotif} title="Notifications" style={{ position: 'relative' }}>
+            <Icon name="bell" size={18} />
+            {unread > 0 && (
+              <span style={{
+                position: 'absolute', top: 5, right: 5,
+                width: 7, height: 7, borderRadius: 99,
+                background: 'var(--risk-high)', pointerEvents: 'none',
+              }} />
+            )}
+          </button>
+          {notifOpen && (
+            <div style={{
+              position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: 320,
+              background: 'var(--canvas)', borderRadius: 'var(--r-lg)',
+              border: '1px solid var(--border)', boxShadow: 'var(--sh-pop)', zIndex: 100,
+            }}>
+              <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 14 }}>Notifications</span>
+                <span style={{ fontSize: 12, color: 'var(--mute)', fontWeight: 600 }}>{DEMO_NOTIFS.length} total</span>
+              </div>
+              {DEMO_NOTIFS.map((n) => (
+                <div key={n.id} style={{
+                  padding: '11px 16px', borderBottom: '1px solid var(--border)',
+                  background: readIds.has(n.id) ? 'transparent' : 'var(--primary-pale)',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+                    <span style={{ fontWeight: 700, fontSize: 13 }}>{n.title}</span>
+                    <span style={{ fontSize: 11, color: 'var(--mute)', fontWeight: 600, flexShrink: 0, marginLeft: 8 }}>{n.time}</span>
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--body)' }}>{n.body}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="tb-sep" />
+        <div className="tb-user" title="Profile — coming soon" aria-disabled="true" style={{ cursor: 'not-allowed' }}>
           <div className="tb-avatar">LE</div>
           <div>
             <div className="nm">Leader</div>
@@ -124,6 +204,55 @@ function Topbar() {
           <span className="chev"><Icon name="chevright" size={16} /></span>
         </div>
       </div>
+
+      {/* AI slide-out panel */}
+      {aiOpen && (
+        <>
+          <div
+            style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.25)', zIndex: 200 }}
+            onClick={() => setAiOpen(false)}
+          />
+          <div style={{
+            position: 'fixed', top: 0, right: 0, bottom: 0, width: 380,
+            background: 'var(--canvas)', borderLeft: '1px solid var(--border)',
+            boxShadow: 'var(--sh-pop)', zIndex: 201,
+            display: 'flex', flexDirection: 'column',
+          }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Icon name="sparkle" size={20} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 16 }}>Vigil AI</div>
+                <div style={{ fontSize: 12, color: 'var(--mute)', fontWeight: 600 }}>Pest advisor · Greenhouse A</div>
+              </div>
+              <button className="tb-icon-btn" onClick={() => setAiOpen(false)}><CloseIcon /></button>
+            </div>
+            <div style={{ flex: 1, overflow: 'auto', padding: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ fontSize: 12, color: 'var(--mute)', fontWeight: 600, marginBottom: 4 }}>Current farm insights</div>
+              {AI_INSIGHTS.map((ins, i) => (
+                <div key={i} style={{ background: 'var(--card)', borderRadius: 'var(--r-md)', padding: '14px 16px', border: '1px solid var(--border)' }}>
+                  <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                    <span style={{ fontSize: 18, flexShrink: 0 }}>{ins.icon}</span>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, marginBottom: 4 }}>{ins.title}</div>
+                      <div style={{ fontSize: 12.5, color: 'var(--body)', lineHeight: 1.55 }}>{ins.body}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div style={{ padding: '14px 20px', borderTop: '1px solid var(--border)' }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 14px', background: 'var(--card)', borderRadius: 'var(--r-pill)', border: '1px solid var(--border)', opacity: 0.55, cursor: 'not-allowed' }}>
+                <input placeholder="Ask about your crops…" disabled
+                  style={{ flex: 1, background: 'none', border: 'none', outline: 'none', fontSize: 13.5, color: 'var(--body)', cursor: 'not-allowed' }} />
+                <Icon name="chevright" size={16} />
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--mute)', textAlign: 'center', marginTop: 8, fontWeight: 600 }}>
+                Full AI chat — Phase 6
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </header>
   )
 }
