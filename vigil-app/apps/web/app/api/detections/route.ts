@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db, detections, isDbConfigured } from '@vigil/db'
 import { eq, gte, and } from 'drizzle-orm'
+import { appBaseUrl } from '@/lib/app-url'
 
 export async function GET(req: NextRequest) {
   if (!isDbConfigured) return NextResponse.json([])
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
       .returning({ id: detections.id })
 
     // Trigger forecast recompute inline (fire-and-forget, don't await to keep response fast)
-    fetch(`${process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'}/api/forecast/compute`, {
+    fetch(`${appBaseUrl}/api/forecast/compute`, {
       method: 'POST',
     }).catch((e) => console.warn('[forecast recompute trigger]', e))
 

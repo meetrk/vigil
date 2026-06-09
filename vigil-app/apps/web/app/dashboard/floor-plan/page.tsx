@@ -1,12 +1,12 @@
 import { FloorPlanClient } from './FloorPlanClient'
 import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@vigil/types'
+import { appBaseUrl } from '@/lib/app-url'
 
 async function fetchAll() {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
   const [zonesRes, detectionsRes, tasksRes] = await Promise.all([
-    fetch(`${base}/api/zones`, { cache: 'no-store' }),
-    fetch(`${base}/api/detections`, { cache: 'no-store' }),
-    fetch(`${base}/api/tasks`, { cache: 'no-store' }),
+    fetch(`${appBaseUrl}/api/zones`, { cache: 'no-store' }),
+    fetch(`${appBaseUrl}/api/detections`, { cache: 'no-store' }),
+    fetch(`${appBaseUrl}/api/tasks`, { cache: 'no-store' }),
   ])
   const zones: Zone[] = zonesRes.ok ? await zonesRes.json() : []
   const detections: Detection[] = detectionsRes.ok ? await detectionsRes.json() : []

@@ -1,13 +1,13 @@
 import { ForecastClient } from './ForecastClient'
 import type { Zone, Detection, ForecastSnapshot, TreatmentTask } from '@vigil/types'
+import { appBaseUrl } from '@/lib/app-url'
 
 async function fetchAll() {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
   const [zonesRes, detectionsRes, forecastRes, tasksRes] = await Promise.all([
-    fetch(`${base}/api/zones`, { cache: 'no-store' }),
-    fetch(`${base}/api/detections`, { cache: 'no-store' }),
-    fetch(`${base}/api/forecast`, { cache: 'no-store' }),
-    fetch(`${base}/api/tasks`, { cache: 'no-store' }),
+    fetch(`${appBaseUrl}/api/zones`, { cache: 'no-store' }),
+    fetch(`${appBaseUrl}/api/detections`, { cache: 'no-store' }),
+    fetch(`${appBaseUrl}/api/forecast`, { cache: 'no-store' }),
+    fetch(`${appBaseUrl}/api/tasks`, { cache: 'no-store' }),
   ])
   const zones: Zone[] = zonesRes.ok ? await zonesRes.json() : []
   const detections: Detection[] = detectionsRes.ok ? await detectionsRes.json() : []
