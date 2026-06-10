@@ -14,6 +14,7 @@ import {
   treatment_tasks,
   treatment_logs,
   forecast_snapshots,
+  pesticide_inventory,
 } from './schema'
 
 // ── Logistic growth helper (same as the forecast route) ──────
@@ -45,7 +46,7 @@ async function seed() {
   console.log('🌱  Seeding Vigil demo data…')
 
   // ── Wipe existing demo data ──────────────────────────────────
-  await db.execute(sql`TRUNCATE forecast_snapshots, treatment_logs, treatment_tasks, detections, zones, greenhouses, users, farms RESTART IDENTITY CASCADE`)
+  await db.execute(sql`TRUNCATE forecast_snapshots, treatment_logs, treatment_tasks, detections, pesticide_inventory, zones, greenhouses, users, farms RESTART IDENTITY CASCADE`)
   console.log('  ✓ Cleared existing data')
 
   // ── Farm ────────────────────────────────────────────────────
@@ -239,6 +240,38 @@ async function seed() {
 
   await db.insert(forecast_snapshots).values(snapshotValues)
   console.log('  ✓ Forecast snapshots:', snapshotValues.length)
+
+  // ── Pesticide inventory — 4 products ───────────────────────────
+  const dayMs = 24 * 60 * 60 * 1000
+  const now = Date.now()
+  const inventoryRows = [
+    {
+      name: 'Mancozeb 80 WP', chemical: 'Mancozeb', target: 'Botrytis cinerea',
+      category: 'Fungicide', unit: 'L', used: 42, limit_amount: 60, price: 8.4,
+      last_applied_at: new Date(now - 2 * 60 * 60 * 1000),
+      last_applied_zone_id: zById['Row 12'].id,
+    },
+    {
+      name: 'Abamectin 1.8 EC', chemical: 'Abamectin', target: 'Spider Mites',
+      category: 'Acaricide', unit: 'L', used: 18.5, limit_amount: 20, price: 21.0,
+      last_applied_at: new Date(now - 2 * dayMs),
+      last_applied_zone_id: zById['Row 9'].id,
+    },
+    {
+      name: 'Imidacloprid 200 SL', chemical: 'Imidacloprid', target: 'Whitefly',
+      category: 'Insecticide', unit: 'L', used: 9, limit_amount: 25, price: 15.5,
+      last_applied_at: new Date(now - 5 * dayMs),
+      last_applied_zone_id: zById['Row 3'].id,
+    },
+    {
+      name: 'Insecticidal Soap', chemical: 'Potassium salts', target: 'Aphids',
+      category: 'Biocontrol', unit: 'L', used: 30, limit_amount: 100, price: 4.2,
+      last_applied_at: new Date(now - dayMs),
+      last_applied_zone_id: zById['Row 4'].id,
+    },
+  ]
+  await db.insert(pesticide_inventory).values(inventoryRows)
+  console.log('  ✓ Pesticide inventory:', inventoryRows.length)
 
   console.log('\n✅  Seed complete.')
   process.exit(0)
