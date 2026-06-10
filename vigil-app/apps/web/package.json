@@ -8,6 +8,8 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.81",
+    "@ai-sdk/react": "^3.0.81",
+    "@openrouter/ai-sdk-provider": "^2.9.0",
     "@vercel/blob": "^2.4.0",
     "@vigil/api": "*",
     "@vigil/db": "*",

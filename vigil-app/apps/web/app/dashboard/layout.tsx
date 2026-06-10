@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useState } from 'react'
 import { ComingSoonButton } from '@/components/dashboard/ComingSoonButton'
+import { AIChatPanel } from '@/components/dashboard/AIChatPanel'
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: 'overview' },
@@ -100,7 +102,7 @@ function Sidebar({ pathname }: { pathname: string }) {
   )
 }
 
-function Topbar() {
+function Topbar({ onOpenAI }: { onOpenAI: () => void }) {
   return (
     <header className="topbar">
       <div className="tb-search">
@@ -108,9 +110,14 @@ function Topbar() {
         <input placeholder="Search rows, pests, tasks…" />
       </div>
       <div className="tb-right">
-        <ComingSoonButton className="tb-icon-btn" reason="AI assistant — coming soon" style={{ opacity: 0.5 }}>
+        <button
+          className="tb-icon-btn ai-trigger"
+          onClick={onOpenAI}
+          title="Vigil AI assistant"
+          aria-label="Open AI assistant"
+        >
           <Icon name="sparkle" size={18} />
-        </ComingSoonButton>
+        </button>
         <ComingSoonButton className="tb-icon-btn" reason="Notifications — coming soon" style={{ opacity: 0.5 }}>
           <Icon name="bell" size={18} />
         </ComingSoonButton>
@@ -134,16 +141,18 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
+  const [aiOpen, setAiOpen] = useState(false)
 
   return (
     <div className="shell">
       <Sidebar pathname={pathname} />
       <div className="main">
-        <Topbar />
+        <Topbar onOpenAI={() => setAiOpen(true)} />
         <div className="content">
           {children}
         </div>
       </div>
+      <AIChatPanel open={aiOpen} onClose={() => setAiOpen(false)} />
 
       <div className="too-small">
         <span style={{ fontSize: 48 }}>🖥</span>
