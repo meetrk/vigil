@@ -109,3 +109,18 @@ export const forecast_snapshots = pgTable('forecast_snapshots', {
   threshold_eta: integer('threshold_eta').notNull(),
   computed_at: timestamp('computed_at').defaultNow().notNull(),
 })
+
+export const pesticide_inventory = pgTable('pesticide_inventory', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  chemical: text('chemical').notNull(),
+  target: text('target').notNull(),
+  category: text('category').notNull(), // Fungicide | Insecticide | Acaricide | Biocontrol
+  unit: text('unit').notNull().default('L'),
+  used: real('used').notNull().default(0),
+  limit_amount: real('limit_amount').notNull(),
+  price: real('price').notNull().default(0),
+  last_applied_at: timestamp('last_applied_at'),
+  last_applied_zone_id: uuid('last_applied_zone_id').references(() => zones.id),
+  created_at: timestamp('created_at').defaultNow().notNull(),
+})
