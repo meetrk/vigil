@@ -13,10 +13,25 @@ type Screen =
   | { name: 'list' }
   | { name: 'qr_scan'; assignment: Assignment }
   | { name: 'live_walk'; zone: Zone }
-  | { name: 'pest_sheet'; zone: Zone; photoUri?: string }
+  | { name: 'pest_sheet'; zone: Zone; photo?: { uri: string; file: File } }
   | { name: 'success'; species: string; zoneLabel: string }
 
 const WORKER_NAME = 'Meet'
+
+async function uploadToBlob(file: File | Blob, folder: 'detections/photos' | 'detections/voice'): Promise<string | null> {
+  try {
+    const form = new FormData()
+    const name = file instanceof File ? file.name : `clip-${Date.now()}.webm`
+    form.append('file', file, name)
+    form.append('folder', folder)
+    const res = await fetch('/api/blob/upload', { method: 'POST', body: form })
+    if (!res.ok) return null
+    const data = (await res.json()) as { url?: string }
+    return data.url ?? null
+  } catch {
+    return null
+  }
+}
 
 export function ScoutTab() {
   const [screen, setScreen] = useState<Screen>({ name: 'list' })
@@ -69,9 +84,23 @@ export function ScoutTab() {
     }
   }
 
-  async function handleLogged(species: string, confidence: number, severity: 'low' | 'medium' | 'high') {
+  async function handleLogged(
+    species: string,
+    confidence: number,
+    severity: 'low' | 'medium' | 'high',
+    audio: Blob | null,
+  ) {
     if (screen.name !== 'pest_sheet') return
     const zone = screen.zone
+    const photo = screen.photo
+
+    // Optimistically advance — uploads happen in the background.
+    setScreen({ name: 'success', species, zoneLabel: zone.label })
+
+    const [photoUrl, voiceNoteUrl] = await Promise.all([
+      photo ? uploadToBlob(photo.file, 'detections/photos') : Promise.resolve(null),
+      audio ? uploadToBlob(audio, 'detections/voice') : Promise.resolve(null),
+    ])
 
     await fetch('/api/detections', {
       method: 'POST',
@@ -82,10 +111,10 @@ export function ScoutTab() {
         confidence: confidence / 100,
         severity,
         confirmed_by: WORKER_NAME,
+        photo_url: photoUrl ?? undefined,
+        voice_note_url: voiceNoteUrl ?? undefined,
       }),
     })
-
-    setScreen({ name: 'success', species, zoneLabel: zone.label })
 
     // Auto-return to live walk after 2.5s
     setTimeout(() => {
@@ -165,7 +194,7 @@ export function ScoutTab() {
       <LiveWalkScreen
         zone={screen.zone}
         onBack={() => setScreen({ name: 'list' })}
-        onFlag={(photoUri) => setScreen({ name: 'pest_sheet', zone: screen.zone, photoUri })}
+        onFlag={(photo) => setScreen({ name: 'pest_sheet', zone: screen.zone, photo })}
       />
     )
   }

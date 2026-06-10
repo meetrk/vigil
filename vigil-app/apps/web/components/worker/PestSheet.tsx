@@ -39,7 +39,7 @@ type Severity = 'low' | 'medium' | 'high'
 interface PestSheetProps {
   zoneLabel: string
   onClose: () => void
-  onLogged: (species: string, confidence: number, severity: Severity) => void
+  onLogged: (species: string, confidence: number, severity: Severity, audio: Blob | null) => void
 }
 
 export function PestSheet({ zoneLabel, onClose, onLogged }: PestSheetProps) {
@@ -57,9 +57,9 @@ export function PestSheet({ zoneLabel, onClose, onLogged }: PestSheetProps) {
     setPhase('voice')
   }
 
-  const handleLog = () => {
+  const handleLog = (audio: Blob | null) => {
     if (selected === null) return
-    onLogged(AI_SUGGESTIONS[selected].species, AI_SUGGESTIONS[selected].confidence, severity)
+    onLogged(AI_SUGGESTIONS[selected].species, AI_SUGGESTIONS[selected].confidence, severity, audio)
   }
 
   const confirmed = selected !== null ? AI_SUGGESTIONS[selected] : null

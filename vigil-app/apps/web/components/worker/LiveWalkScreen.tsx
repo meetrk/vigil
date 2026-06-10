@@ -7,7 +7,7 @@ import type { Zone } from '@vigil/types'
 interface LiveWalkScreenProps {
   zone: Zone
   onBack: () => void
-  onFlag: (photoUri?: string) => void
+  onFlag: (photo?: { uri: string; file: File }) => void
 }
 
 export function LiveWalkScreen({ zone, onBack, onFlag }: LiveWalkScreenProps) {
@@ -19,7 +19,7 @@ export function LiveWalkScreen({ zone, onBack, onFlag }: LiveWalkScreenProps) {
     const file = e.target.files?.[0]
     if (!file) return
     const uri = URL.createObjectURL(file)
-    onFlag(uri)
+    onFlag({ uri, file })
     // reset so same file can be selected again
     e.target.value = ''
   }
