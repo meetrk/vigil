@@ -12,6 +12,7 @@ import {
   zones,
   detections,
   treatment_tasks,
+  treatment_logs,
   forecast_snapshots,
 } from './schema'
 
@@ -44,7 +45,7 @@ async function seed() {
   console.log('🌱  Seeding Vigil demo data…')
 
   // ── Wipe existing demo data ──────────────────────────────────
-  await db.execute(sql`TRUNCATE forecast_snapshots, treatment_tasks, detections, zones, greenhouses, users, farms RESTART IDENTITY CASCADE`)
+  await db.execute(sql`TRUNCATE forecast_snapshots, treatment_logs, treatment_tasks, detections, zones, greenhouses, users, farms RESTART IDENTITY CASCADE`)
   console.log('  ✓ Cleared existing data')
 
   // ── Farm ────────────────────────────────────────────────────
@@ -176,8 +177,40 @@ async function seed() {
     },
   ]
 
-  await db.insert(treatment_tasks).values(taskData)
-  console.log('  ✓ Treatment tasks:', taskData.length)
+  const insertedTasks = await db.insert(treatment_tasks).values(taskData).returning()
+  console.log('  ✓ Treatment tasks:', insertedTasks.length)
+
+  // ── Treatment Logs — one log per completed task, plus a couple of recent ones ──
+  const completedTasks = insertedTasks.filter((t) => t.status === 'completed')
+  const recentlyAppliedTasks = insertedTasks.slice(0, 2) // also log against the urgent pending tasks for demo
+
+  const logSeedRows = [
+    ...completedTasks.map((t) => ({
+      task_id: t.id,
+      applied_by: t.assigned_to,
+      zone_id: t.zone_id,
+      photo_url: null,
+      product_name: t.product,
+      dose: '3 mL/L',
+      eppo_code: t.pest === 'Botrytis cinerea' ? 'BOTRCI' : t.pest === 'Spider Mites' ? 'TETRUR' : t.pest === 'Whitefly' ? 'TRIAVA' : 'APHIGO',
+      bbch_stage: '65',
+    })),
+    ...recentlyAppliedTasks.map((t) => ({
+      task_id: t.id,
+      applied_by: t.assigned_to,
+      zone_id: t.zone_id,
+      photo_url: null,
+      product_name: t.product,
+      dose: '2.5 mL/L',
+      eppo_code: t.pest === 'Botrytis cinerea' ? 'BOTRCI' : t.pest === 'Spider Mites' ? 'TETRUR' : t.pest === 'Whitefly' ? 'TRIAVA' : 'APHIGO',
+      bbch_stage: '63',
+    })),
+  ]
+
+  if (logSeedRows.length > 0) {
+    await db.insert(treatment_logs).values(logSeedRows)
+    console.log('  ✓ Treatment logs:', logSeedRows.length)
+  }
 
   // ── Forecast Snapshots — logistic growth per zone+species ────
   // Aggregate severity scores per zone per species from our seed detections
