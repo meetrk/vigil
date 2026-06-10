@@ -125,41 +125,15 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
   const [composerPrefill, setComposerPrefill] = useState<{ zoneId?: string; pest?: string }>({})
   const [layers, setLayers]   = useState({ detections: true, treatments: true })
   const [toast, setToast]     = useState<{ message: string } | null>(null)
-  const [dragOver, setDragOver]   = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
   const [zoom, setZoom]       = useState(1)
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const mapRef       = useRef<HTMLDivElement>(null)
 
-  const zonesSorted  = [...zones].sort((a, b) => demoRisk(b.id) - demoRisk(a.id))
   const flaggedCount = zones.filter((z) => demoRisk(z.id) >= 40).length
 
   function openComposer(prefill: { zoneId?: string; pest?: string }) {
     setSelectedZone(null)
     setComposerPrefill(prefill)
     setComposerOpen(true)
-  }
-
-  async function uploadFloorPlan(file: File) {
-    if (!file.type.startsWith('image/')) { setUploadError('Please upload a JPG or PNG image.'); return }
-    setUploading(true); setUploadError(null)
-    try {
-      const form = new FormData()
-      form.append('image', file)
-      const res = await fetch('/api/floor-plan/upload', { method: 'POST', body: form })
-      if (!res.ok) {
-        const d = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(d.error ?? 'Upload failed. Please try again.')
-      }
-      const data = await res.json() as { zones: unknown[] }
-      setToast({ message: `Floor plan uploaded · ${data.zones.length} zones extracted` })
-      window.location.reload()
-    } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Upload failed. Please try again.')
-    } finally {
-      setUploading(false)
-    }
   }
 
   return (
@@ -320,79 +294,10 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
         </div>
       </div>
 
-      {/* Bottom row: zone list + upload */}
-      <div className="row-70-30" style={{ alignItems: 'start' }}>
-        {/* Zone list */}
-        <div className="card" style={{ padding: 18 }}>
-          <div className="sec-head" style={{ marginBottom: 14 }}>
-            <div className="sec-title">All Zones</div>
-            <span style={{ fontSize: 12.5, color: 'var(--mute)', fontWeight: 600 }}>{zones.length} zones · {flaggedCount} flagged</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
-            {zonesSorted.map((z) => {
-              const score = demoRisk(z.id)
-              const isSel = selectedZone?.id === z.id
-              return (
-                <div
-                  key={z.id}
-                  className="zone-list-row"
-                  onClick={() => setSelectedZone(isSel ? null : z)}
-                  style={{
-                    background: isSel ? 'var(--primary-soft)' : 'var(--card)',
-                    borderColor: isSel ? 'var(--primary)' : 'var(--border)',
-                  }}
-                >
-                  <div className="zl-left">
-                    <span className="zl-tag" style={{ background: heatFill(score), color: heatText(score) }}>
-                      {z.label}
-                    </span>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>Zone {z.label}</div>
-                      <div className="mono" style={{ fontSize: 11, color: 'var(--mute)' }}>{z.tag_code}</div>
-                    </div>
-                  </div>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
-                    <span style={{ width: 9, height: 9, borderRadius: 99, background: heatFill(score) }} />
-                    <span style={{ fontSize: 13.5, fontWeight: 800, color: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>{score}%</span>
-                  </span>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Upload + layers */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {/* Upload dropzone */}
-          <div
-            className={'card dropzone' + (dragOver ? ' over' : '')}
-            style={{ padding: '40px 24px' }}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={(e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) uploadFloorPlan(f) }}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <div className="dz-ic">
-              {uploading
-                ? <div style={{ width: 24, height: 24, border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: 99, animation: 'spin .8s linear infinite' }} />
-                : <Icon name="upload" size={24} />}
-            </div>
-            <div className="display" style={{ fontSize: 15 }}>
-              {uploading ? 'Extracting zones…' : 'Upload floor plan'}
-            </div>
-            <p style={{ fontSize: 12.5, color: uploadError ? 'var(--risk-high)' : 'var(--mute)', margin: 0 }}>
-              {uploadError ?? 'JPG or PNG · overhead angle'}
-            </p>
-            <input ref={fileInputRef} type="file" accept="image/jpeg,image/png" style={{ display: 'none' }}
-              onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadFloorPlan(f) }} />
-          </div>
-
-          {/* Quick assign */}
-          <button className="btn btn-primary" style={{ justifyContent: 'center' }} onClick={() => openComposer({})}>
-            <Icon name="plus" size={16} /> Assign task to zone
-          </button>
-        </div>
-      </div>
+      {/* Quick assign */}
+      <button className="btn btn-primary" style={{ justifyContent: 'center', alignSelf: 'flex-start' }} onClick={() => openComposer({})}>
+        <Icon name="plus" size={16} /> Assign task to zone
+      </button>
 
       {selectedZone && (
         <ZoneDetailPanel
