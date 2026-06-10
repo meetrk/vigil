@@ -16,6 +16,7 @@ const WORKER_NAME = 'Meet'
 export function TreatmentLogger({ task, zoneLabel, onClose, onSubmitted }: TreatmentLoggerProps) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [photoUri, setPhotoUri] = useState<string | null>(null)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [productName, setProductName] = useState('')
   const [dose, setDose] = useState('')
@@ -24,18 +25,38 @@ export function TreatmentLogger({ task, zoneLabel, onClose, onSubmitted }: Treat
 
   function handlePhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (file) setPhotoUri(URL.createObjectURL(file))
+    if (file) {
+      setPhotoUri(URL.createObjectURL(file))
+      setPhotoFile(file)
+    }
+  }
+
+  async function uploadPhoto(): Promise<string | null> {
+    if (!photoFile) return null
+    try {
+      const form = new FormData()
+      form.append('file', photoFile, photoFile.name)
+      form.append('folder', 'tasks/logs')
+      const res = await fetch('/api/blob/upload', { method: 'POST', body: form })
+      if (!res.ok) return null
+      const data = (await res.json()) as { url?: string }
+      return data.url ?? null
+    } catch {
+      return null
+    }
   }
 
   async function handleSubmit() {
     setSubmitting(true)
     try {
+      const photo_url = await uploadPhoto()
       await fetch(`/api/tasks/${task.id}/log`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           applied_by: WORKER_NAME,
           zone_id: task.zone_id,
+          photo_url: photo_url ?? undefined,
           product_name: productName || undefined,
           dose: dose || undefined,
           eppo_code: eppoCode || undefined,
