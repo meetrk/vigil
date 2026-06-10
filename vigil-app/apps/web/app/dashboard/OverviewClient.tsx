@@ -12,7 +12,7 @@ import { Toast } from '../../components/dashboard/Toast'
 import { Icon } from '../../components/dashboard/Icons'
 import { RadialFanGauge, AreaLineChart, Donut } from '../../components/dashboard/charts'
 
-/* -------- Demo data (weather + health + charts) -------- */
+/* -------- Sensor demo placeholders (no live sensor integration yet) -------- */
 const WEATHER = {
   place: 'Starnberg, DE', day: 'Monday', date: '8 June 2026',
   cond: 'Partly Cloudy', glyph: '⛅', tempC: 24, feels: 23, hi: 27, lo: 16,
@@ -25,19 +25,68 @@ const HIGHLIGHTS = [
   { k: 'Light / PAR', v: 412, u: 'µmol', note: 'Mid-day peak', icon: 'zap', med: false },
   { k: 'Leaf Temp', v: 26, u: '°C', note: 'Within target', icon: 'flame', med: false },
 ]
-const HEALTH = { score: 87, sub: 'Stable — balanced climate & low pressure' }
-const DETECT_SERIES = {
-  months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-  values: [18, 22, 27, 24, 20, 31],
-  markerIndex: 5, markerLabel: '31 in June',
+
+/* -------- Live-data charts -------- */
+const MIX_COLOURS = ['#16a34a', '#0ea5e9', '#8b5cf6', '#eab308', '#ef4444', '#94a3b8']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+function computeDetectionSeries(detections: Detection[], now: number) {
+  const year = new Date(now).getFullYear()
+  const monthIdx = new Date(now).getMonth()
+  const values = Array<number>(monthIdx + 1).fill(0)
+  for (const d of detections) {
+    const ts = new Date(d.ts)
+    if (ts.getFullYear() !== year) continue
+    const m = ts.getMonth()
+    if (m <= monthIdx) values[m] += 1
+  }
+  const peakIdx = values.reduce((bestIdx, v, i, arr) => (v > arr[bestIdx] ? i : bestIdx), 0)
+  return {
+    months: MONTHS.slice(0, monthIdx + 1),
+    values,
+    markerIndex: values[peakIdx] > 0 ? peakIdx : monthIdx,
+    markerLabel: values[peakIdx] > 0 ? `${values[peakIdx]} in ${MONTHS[peakIdx]}` : 'No detections yet',
+  }
 }
-const DETECTION_MIX = [
-  { k: 'Botrytis', count: 54, c: '#16a34a' },
-  { k: 'Spider Mites', count: 38, c: '#0ea5e9' },
-  { k: 'Whitefly', count: 31, c: '#8b5cf6' },
-  { k: 'Aphids', count: 19, c: '#eab308' },
-]
-const DETECT_TOTAL = DETECTION_MIX.reduce((s, m) => s + m.count, 0)
+
+function computeDetectionMix(detections: Detection[]) {
+  const counts = new Map<string, number>()
+  for (const d of detections) counts.set(d.species, (counts.get(d.species) ?? 0) + 1)
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1])
+  const top = sorted.slice(0, 5)
+  const otherCount = sorted.slice(5).reduce((s, [, c]) => s + c, 0)
+  const out = top.map(([k, count], i) => ({ k, count, c: MIX_COLOURS[i % MIX_COLOURS.length] }))
+  if (otherCount > 0) out.push({ k: 'Other', count: otherCount, c: MIX_COLOURS[5] })
+  return out
+}
+
+function computeHealth(zones: Zone[], detections: Detection[], now: number) {
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000
+  const recent = detections.filter((d) => now - new Date(d.ts).getTime() < sevenDaysMs)
+  const sevByZone = new Map<string, Severity>()
+  for (const d of recent) {
+    const cur = sevByZone.get(d.zone_id)
+    const rank: Record<Severity, number> = { low: 1, medium: 2, high: 3 }
+    if (!cur || rank[d.severity as Severity] > rank[cur]) sevByZone.set(d.zone_id, d.severity as Severity)
+  }
+  let healthy = 0, watch = 0, critical = 0
+  for (const z of zones) {
+    const s = sevByZone.get(z.id)
+    if (s === 'high') critical += 1
+    else if (s === 'medium') watch += 1
+    else healthy += 1
+  }
+  const total = Math.max(1, zones.length)
+  const rawScore = 100 - (critical * 10 + watch * 4) / total * 10
+  const score = Math.max(20, Math.min(100, Math.round(rawScore)))
+  const sub =
+    critical > 0
+      ? `${critical} zone${critical === 1 ? '' : 's'} critical — act fast`
+      : watch > 0
+        ? `${watch} watch zone${watch === 1 ? '' : 's'} — monitor`
+        : 'Stable — no high-severity hotspots'
+  return { score, sub, healthy, watch, critical }
+}
 
 /* -------- Stats -------- */
 type Severity = 'low' | 'medium' | 'high'
@@ -174,6 +223,10 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
 
   const stats = useMemo(() => computeStats(zones, detections, tasks, nowRef.current || Date.now()), [zones, detections, tasks])
   const ranking = useMemo(() => computeRanking(zones, detections, nowRef.current || Date.now()), [zones, detections])
+  const series = useMemo(() => computeDetectionSeries(detections, nowRef.current || Date.now()), [detections])
+  const mix = useMemo(() => computeDetectionMix(detections), [detections])
+  const mixTotal = mix.reduce((s, m) => s + m.count, 0)
+  const health = useMemo(() => computeHealth(zones, detections, nowRef.current || Date.now()), [zones, detections])
   const feedDetections = [...detections].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()).slice(0, 8)
 
   function openComposer(prefill: { zoneId?: string; pest?: string }) {
@@ -214,12 +267,12 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
       {/* 3-col: health gauge + detection trend + detection mix */}
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr)', gap: 16, marginBottom: 16 }}>
         <div className="card chart-card">
-          <div className="sec-head"><div><div className="sec-title">Greenhouse Health</div><div className="sec-sub">{HEALTH.sub}</div></div></div>
+          <div className="sec-head"><div><div className="sec-title">Greenhouse Health</div><div className="sec-sub">{health.sub}</div></div></div>
           <div style={{ display: 'grid', placeItems: 'center', marginTop: 8 }}>
-            <RadialFanGauge value={HEALTH.score} max={100} mode="value" size={250} centerBig={HEALTH.score + '%'} centerSub="Health score" />
+            <RadialFanGauge value={health.score} max={100} mode="value" size={250} centerBig={health.score + '%'} centerSub="Health score" />
           </div>
           <div className="legend-row" style={{ justifyContent: 'center', marginTop: 4 }}>
-            {[{ k: 'Healthy rows', v: 64, c: '#22c55e' }, { k: 'Watch', v: 8, c: '#8b5cf6' }, { k: 'Critical', v: 12, c: '#38bdf8' }].map((l, i) => (
+            {[{ k: 'Healthy rows', v: health.healthy, c: '#22c55e' }, { k: 'Watch', v: health.watch, c: '#8b5cf6' }, { k: 'Critical', v: health.critical, c: '#ef4444' }].map((l, i) => (
               <span className="lg" key={i}><span className="sw" style={{ background: l.c }} />{l.k} <span className="v">{l.v}</span></span>
             ))}
           </div>
@@ -227,23 +280,25 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
 
         <div className="card chart-card">
           <div className="sec-head" style={{ marginBottom: 6 }}>
-            <div><div className="sec-title">Detection Trend</div><div className="sec-sub">Monthly detections · {DETECT_TOTAL} total this season</div></div>
-            <span className="selector">2026 <Icon name="chevright" size={14} /></span>
+            <div><div className="sec-title">Detection Trend</div><div className="sec-sub">Monthly detections · {stats.totalDetections} total this season</div></div>
+            <span className="selector">{new Date(nowRef.current || Date.now()).getFullYear()} <Icon name="chevright" size={14} /></span>
           </div>
-          <AreaLineChart values={DETECT_SERIES.values} labels={DETECT_SERIES.months} color="#16a34a" height={232} markerIndex={DETECT_SERIES.markerIndex} markerLabel={DETECT_SERIES.markerLabel} />
+          <AreaLineChart values={series.values} labels={series.months} color="#16a34a" height={232} markerIndex={series.markerIndex} markerLabel={series.markerLabel} />
         </div>
 
         <div className="card chart-card">
           <div className="sec-head" style={{ marginBottom: 10 }}><div><div className="sec-title">Detection Mix</div><div className="sec-sub">By pest type · season to date</div></div></div>
           <div className="donut-wrap" style={{ justifyContent: 'center' }}>
-            <Donut size={158} thickness={24} centerBig={String(stats.totalDetections || DETECT_TOTAL)} centerSub="total"
-              segments={DETECTION_MIX.map(m => ({ k: m.k, v: m.count, c: m.c }))} />
+            <Donut size={158} thickness={24} centerBig={String(mixTotal || stats.totalDetections)} centerSub="total"
+              segments={mix.length > 0 ? mix.map(m => ({ k: m.k, v: m.count, c: m.c })) : [{ k: 'No detections', v: 1, c: '#e6ece8' }]} />
           </div>
           <div className="legend-row" style={{ flexDirection: 'column', gap: 8, marginTop: 14 }}>
-            {DETECTION_MIX.map(m => (
+            {mix.length === 0 ? (
+              <span className="lg" style={{ color: 'var(--mute)' }}>No detections logged yet</span>
+            ) : mix.map(m => (
               <span className="lg" key={m.k} style={{ justifyContent: 'space-between', width: '100%' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}><span className="sw" style={{ background: m.c }} />{m.k}</span>
-                <span className="v">{m.count} · {Math.round(m.count / DETECT_TOTAL * 100)}%</span>
+                <span className="v">{m.count} · {Math.round(m.count / mixTotal * 100)}%</span>
               </span>
             ))}
           </div>
