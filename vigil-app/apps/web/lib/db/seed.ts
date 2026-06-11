@@ -1,6 +1,19 @@
 /**
  * Vigil seed script — populates demo data for a single farm
  * Run: npx tsx packages/db/seed.ts
+ *
+ * Zone layout: 18 full-width horizontal strips (R01–R18) matching the
+ * Forecast heatmap geometry so every tab references the same rows.
+ *
+ * Risk distribution (30-day window, score = min(100, Σ weight×10)):
+ *   HIGH  (≥70): Row 1  score=80 (1 high + 1 med = 8×10)
+ *                Row 4  score=80 (1 high + 1 med = 8×10)
+ *                Row 6  score=70 (1 high + 2 low = 7×10, boundary)
+ *   MED   (≥40): Row 2  score=50 (1 high = 5×10)
+ *                Row 9  score=40 (1 med + 1 low = 4×10, boundary)
+ *                Row 12 score=60 (1 high + 1 low = 6×10)
+ *   LOW   (<40): Row 3,5 score=10 (1 low each)
+ *                Rows 7,8,10,11,13–18: score=0 (no detections)
  */
 import 'dotenv/config'
 import { db } from './client'
@@ -17,7 +30,6 @@ import {
   pesticide_inventory,
 } from './schema'
 
-// ── Logistic growth helper (same as the forecast route) ──────
 const K: Record<string, number> = {
   'Botrytis cinerea': 10,
   'Spider Mites': 15,
@@ -37,26 +49,23 @@ function computeEta(N0: number, species: string): number {
   const rr = r[species] ?? 0.15
   if (N0 <= 0) return 999
   if (N0 >= kk) return 0
-  // t = ln((K - N0) / N0) / r  →  days until N(t) = K
   const t = Math.log((kk - N0) / N0) / rr
   return Math.max(0, Math.round(t))
+}
+
+function daysAgo(days: number): Date {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000)
 }
 
 async function seed() {
   console.log('🌱  Seeding Vigil demo data…')
 
-  // ── Wipe existing demo data ──────────────────────────────────
   await db.execute(sql`TRUNCATE forecast_snapshots, treatment_logs, treatment_tasks, detections, pesticide_inventory, zones, greenhouses, users, farms RESTART IDENTITY CASCADE`)
   console.log('  ✓ Cleared existing data')
 
-  // ── Farm ────────────────────────────────────────────────────
-  const [farm] = await db
-    .insert(farms)
-    .values({ name: 'Greenhouse Demo Farm' })
-    .returning()
+  const [farm] = await db.insert(farms).values({ name: 'Greenhouse Demo Farm' }).returning()
   console.log('  ✓ Farm:', farm.id)
 
-  // ── Users ───────────────────────────────────────────────────
   const [leader, anna, boris] = await db
     .insert(users)
     .values([
@@ -67,142 +76,101 @@ async function seed() {
     .returning()
   console.log('  ✓ Users:', leader.id, anna.id, boris.id)
 
-  // ── Greenhouse ──────────────────────────────────────────────
   const [gh] = await db
     .insert(greenhouses)
     .values({ farm_id: farm.id, name: 'Greenhouse A' })
     .returning()
   console.log('  ✓ Greenhouse:', gh.id)
 
-  // ── Zones — 12 rows in a 3-column grid ──────────────────────
-  // Each zone: 30% wide, 8% tall, 3 columns, 4 rows of zones
-  // col gaps: 5% left margin, 5% between cols
-  // row gaps: 5% top margin, 3% between rows
-  const zoneValues: Array<{
-    greenhouse_id: string
-    tag_code: string
-    label: string
-    x: number
-    y: number
-    w: number
-    h: number
-  }> = []
-
-  for (let i = 0; i < 12; i++) {
-    const col = i % 3
-    const row = Math.floor(i / 3)
-    const num = String(i + 1).padStart(2, '0')
-    zoneValues.push({
-      greenhouse_id: gh.id,
-      tag_code: `VIGIL-ROW-${num}`,
-      label: `Row ${i + 1}`,
-      x: 5 + col * 33,        // 5%, 38%, 71%
-      y: 5 + row * 12,         // 5%, 17%, 29%, 41%
-      w: 30,
-      h: 8,
-    })
-  }
+  // ── Zones — 18 full-width horizontal strips (R01–R18) ─────────────
+  // x=4, y=3+i*5.2, w=92, h=3.8 mirrors the Forecast heatmap row geometry.
+  const zoneValues = Array.from({ length: 18 }, (_, i) => ({
+    greenhouse_id: gh.id,
+    tag_code: `VIGIL-ROW-${String(i + 1).padStart(2, '0')}`,
+    label: `Row ${i + 1}`,
+    x: 4,
+    y: 3 + i * 5.2,
+    w: 92,
+    h: 3.8,
+  }))
 
   const insertedZones = await db.insert(zones).values(zoneValues).returning()
   console.log('  ✓ Zones:', insertedZones.length)
 
-  const zById = Object.fromEntries(insertedZones.map((z) => [z.label, z]))
+  const zByLabel = Object.fromEntries(insertedZones.map((z) => [z.label, z]))
 
-  // ── Detections — 15 spread across zones ─────────────────────
+  // ── Detections — explicit timestamps spread over last 30 days ─────
+  // Each row's intended score is annotated above. ts values chosen so the
+  // 30-day scatter chart in the detail panel shows believable history.
   const detectionData: Array<{
-    zone_id: string
-    confirmed_by: string
-    species: string
-    confidence: number
-    severity: string
-    photo_url: string | null
-    voice_note_url: string | null
+    zone_id: string; confirmed_by: string; species: string
+    confidence: number; severity: string
+    photo_url: null; voice_note_url: null; ts: Date
   }> = [
-    { zone_id: zById['Row 1'].id, confirmed_by: 'Anna K.', species: 'Botrytis cinerea', confidence: 0.91, severity: 'high', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 1'].id, confirmed_by: 'Boris M.', species: 'Botrytis cinerea', confidence: 0.88, severity: 'medium', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 2'].id, confirmed_by: 'Anna K.', species: 'Spider Mites', confidence: 0.79, severity: 'low', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 3'].id, confirmed_by: 'Boris M.', species: 'Whitefly', confidence: 0.85, severity: 'medium', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 4'].id, confirmed_by: 'Anna K.', species: 'Aphids', confidence: 0.93, severity: 'high', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 5'].id, confirmed_by: 'Boris M.', species: 'Botrytis cinerea', confidence: 0.72, severity: 'low', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 6'].id, confirmed_by: 'Anna K.', species: 'Spider Mites', confidence: 0.88, severity: 'high', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 7'].id, confirmed_by: 'Boris M.', species: 'Whitefly', confidence: 0.76, severity: 'medium', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 8'].id, confirmed_by: 'Anna K.', species: 'Aphids', confidence: 0.81, severity: 'low', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 9'].id, confirmed_by: 'Boris M.', species: 'Spider Mites', confidence: 0.94, severity: 'high', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 9'].id, confirmed_by: 'Anna K.', species: 'Spider Mites', confidence: 0.87, severity: 'high', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 10'].id, confirmed_by: 'Boris M.', species: 'Botrytis cinerea', confidence: 0.83, severity: 'medium', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 11'].id, confirmed_by: 'Anna K.', species: 'Whitefly', confidence: 0.77, severity: 'low', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 12'].id, confirmed_by: 'Boris M.', species: 'Botrytis cinerea', confidence: 0.96, severity: 'high', photo_url: null, voice_note_url: null },
-    { zone_id: zById['Row 12'].id, confirmed_by: 'Anna K.', species: 'Aphids', confidence: 0.68, severity: 'medium', photo_url: null, voice_note_url: null },
+    // Row 1 → score 80 HIGH (high=5, med=3 → total 8 → 80)
+    { zone_id: zByLabel['Row 1'].id, confirmed_by: 'Anna K.', species: 'Botrytis cinerea', confidence: 0.91, severity: 'high', photo_url: null, voice_note_url: null, ts: daysAgo(2) },
+    { zone_id: zByLabel['Row 1'].id, confirmed_by: 'Boris M.', species: 'Botrytis cinerea', confidence: 0.84, severity: 'medium', photo_url: null, voice_note_url: null, ts: daysAgo(8) },
+    // Row 4 → score 80 HIGH (high=5, med=3 → 8 → 80)
+    { zone_id: zByLabel['Row 4'].id, confirmed_by: 'Anna K.', species: 'Spider Mites', confidence: 0.93, severity: 'high', photo_url: null, voice_note_url: null, ts: daysAgo(1) },
+    { zone_id: zByLabel['Row 4'].id, confirmed_by: 'Boris M.', species: 'Aphids', confidence: 0.87, severity: 'medium', photo_url: null, voice_note_url: null, ts: daysAgo(5) },
+    // Row 6 → score 70 HIGH boundary (high=5, low=1, low=1 → 7 → 70)
+    { zone_id: zByLabel['Row 6'].id, confirmed_by: 'Anna K.', species: 'Spider Mites', confidence: 0.88, severity: 'high', photo_url: null, voice_note_url: null, ts: daysAgo(3) },
+    { zone_id: zByLabel['Row 6'].id, confirmed_by: 'Boris M.', species: 'Whitefly', confidence: 0.72, severity: 'low', photo_url: null, voice_note_url: null, ts: daysAgo(10) },
+    { zone_id: zByLabel['Row 6'].id, confirmed_by: 'Anna K.', species: 'Aphids', confidence: 0.75, severity: 'low', photo_url: null, voice_note_url: null, ts: daysAgo(15) },
+    // Row 2 → score 50 MED (high=5 → 50)
+    { zone_id: zByLabel['Row 2'].id, confirmed_by: 'Boris M.', species: 'Whitefly', confidence: 0.79, severity: 'high', photo_url: null, voice_note_url: null, ts: daysAgo(4) },
+    // Row 9 → score 40 MED boundary (med=3, low=1 → 4 → 40)
+    { zone_id: zByLabel['Row 9'].id, confirmed_by: 'Anna K.', species: 'Spider Mites', confidence: 0.82, severity: 'medium', photo_url: null, voice_note_url: null, ts: daysAgo(6) },
+    { zone_id: zByLabel['Row 9'].id, confirmed_by: 'Boris M.', species: 'Spider Mites', confidence: 0.76, severity: 'low', photo_url: null, voice_note_url: null, ts: daysAgo(20) },
+    // Row 12 → score 60 MED (high=5, low=1 → 6 → 60)
+    { zone_id: zByLabel['Row 12'].id, confirmed_by: 'Boris M.', species: 'Botrytis cinerea', confidence: 0.96, severity: 'high', photo_url: null, voice_note_url: null, ts: daysAgo(7) },
+    { zone_id: zByLabel['Row 12'].id, confirmed_by: 'Anna K.', species: 'Aphids', confidence: 0.68, severity: 'low', photo_url: null, voice_note_url: null, ts: daysAgo(22) },
+    // Row 3 → score 10 LOW (low=1 → 10)
+    { zone_id: zByLabel['Row 3'].id, confirmed_by: 'Boris M.', species: 'Whitefly', confidence: 0.71, severity: 'low', photo_url: null, voice_note_url: null, ts: daysAgo(12) },
+    // Row 5 → score 10 LOW (low=1 → 10)
+    { zone_id: zByLabel['Row 5'].id, confirmed_by: 'Anna K.', species: 'Botrytis cinerea', confidence: 0.69, severity: 'low', photo_url: null, voice_note_url: null, ts: daysAgo(18) },
+    // Rows 7,8,10,11,13–18 → 0 detections → score 0 (clear)
   ]
 
   await db.insert(detections).values(detectionData)
   console.log('  ✓ Detections:', detectionData.length)
 
-  // ── Treatment Tasks ──────────────────────────────────────────
+  // ── Treatment Tasks — urgent tasks on high-risk rows ──────────────
   const taskData = [
     {
-      zone_id: zById['Row 12'].id,
-      assigned_to: 'Anna K.',
-      assigned_by: 'Farm Leader',
-      pest: 'Botrytis cinerea',
-      product: 'Fungicide spray',
-      priority: 'urgent',
-      status: 'pending',
+      zone_id: zByLabel['Row 1'].id, assigned_to: 'Anna K.', assigned_by: 'Farm Leader',
+      pest: 'Botrytis cinerea', product: 'Fungicide spray', priority: 'urgent', status: 'pending',
     },
     {
-      zone_id: zById['Row 9'].id,
-      assigned_to: 'Boris M.',
-      assigned_by: 'Farm Leader',
-      pest: 'Spider Mites',
-      product: 'Biocontrol release',
-      priority: 'urgent',
-      status: 'pending',
+      zone_id: zByLabel['Row 4'].id, assigned_to: 'Boris M.', assigned_by: 'Farm Leader',
+      pest: 'Spider Mites', product: 'Biocontrol release', priority: 'urgent', status: 'pending',
     },
     {
-      zone_id: zById['Row 4'].id,
-      assigned_to: 'Anna K.',
-      assigned_by: 'Farm Leader',
-      pest: 'Aphids',
-      product: 'Insecticidal soap',
-      priority: 'normal',
-      status: 'in_progress',
+      zone_id: zByLabel['Row 6'].id, assigned_to: 'Anna K.', assigned_by: 'Farm Leader',
+      pest: 'Spider Mites', product: 'Insecticidal soap', priority: 'normal', status: 'in_progress',
     },
     {
-      zone_id: zById['Row 2'].id,
-      assigned_to: 'Boris M.',
-      assigned_by: 'Farm Leader',
-      pest: 'Spider Mites',
-      product: 'Sticky traps',
-      priority: 'normal',
-      status: 'completed',
+      zone_id: zByLabel['Row 2'].id, assigned_to: 'Boris M.', assigned_by: 'Farm Leader',
+      pest: 'Whitefly', product: 'Sticky traps', priority: 'normal', status: 'completed',
     },
   ]
 
   const insertedTasks = await db.insert(treatment_tasks).values(taskData).returning()
   console.log('  ✓ Treatment tasks:', insertedTasks.length)
 
-  // ── Treatment Logs — one log per completed task, plus a couple of recent ones ──
   const completedTasks = insertedTasks.filter((t) => t.status === 'completed')
-  const recentlyAppliedTasks = insertedTasks.slice(0, 2) // also log against the urgent pending tasks for demo
+  const recentlyAppliedTasks = insertedTasks.slice(0, 2)
 
   const logSeedRows = [
     ...completedTasks.map((t) => ({
-      task_id: t.id,
-      applied_by: t.assigned_to,
-      zone_id: t.zone_id,
-      photo_url: null,
-      product_name: t.product,
-      dose: '3 mL/L',
+      task_id: t.id, applied_by: t.assigned_to, zone_id: t.zone_id,
+      photo_url: null, product_name: t.product, dose: '3 mL/L',
       eppo_code: t.pest === 'Botrytis cinerea' ? 'BOTRCI' : t.pest === 'Spider Mites' ? 'TETRUR' : t.pest === 'Whitefly' ? 'TRIAVA' : 'APHIGO',
       bbch_stage: '65',
     })),
     ...recentlyAppliedTasks.map((t) => ({
-      task_id: t.id,
-      applied_by: t.assigned_to,
-      zone_id: t.zone_id,
-      photo_url: null,
-      product_name: t.product,
-      dose: '2.5 mL/L',
+      task_id: t.id, applied_by: t.assigned_to, zone_id: t.zone_id,
+      photo_url: null, product_name: t.product, dose: '2.5 mL/L',
       eppo_code: t.pest === 'Botrytis cinerea' ? 'BOTRCI' : t.pest === 'Spider Mites' ? 'TETRUR' : t.pest === 'Whitefly' ? 'TRIAVA' : 'APHIGO',
       bbch_stage: '63',
     })),
@@ -213,35 +181,24 @@ async function seed() {
     console.log('  ✓ Treatment logs:', logSeedRows.length)
   }
 
-  // ── Forecast Snapshots — logistic growth per zone+species ────
-  // Aggregate severity scores per zone per species from our seed detections
+  // ── Forecast Snapshots ─────────────────────────────────────────────
   const scoreMap: Record<string, Record<string, number>> = {}
   for (const d of detectionData) {
     if (!scoreMap[d.zone_id]) scoreMap[d.zone_id] = {}
-    scoreMap[d.zone_id][d.species] =
-      (scoreMap[d.zone_id][d.species] ?? 0) + SEV_SCORE[d.severity]
+    scoreMap[d.zone_id][d.species] = (scoreMap[d.zone_id][d.species] ?? 0) + SEV_SCORE[d.severity]
   }
 
-  const snapshotValues: Array<{
-    zone_id: string
-    species: string
-    threshold_eta: number
-  }> = []
-
+  const snapshotValues: Array<{ zone_id: string; species: string; threshold_eta: number }> = []
   for (const [zoneId, speciesMap] of Object.entries(scoreMap)) {
     for (const [species, N0] of Object.entries(speciesMap)) {
-      snapshotValues.push({
-        zone_id: zoneId,
-        species,
-        threshold_eta: computeEta(N0, species),
-      })
+      snapshotValues.push({ zone_id: zoneId, species, threshold_eta: computeEta(N0, species) })
     }
   }
 
   await db.insert(forecast_snapshots).values(snapshotValues)
   console.log('  ✓ Forecast snapshots:', snapshotValues.length)
 
-  // ── Pesticide inventory — 4 products ───────────────────────────
+  // ── Pesticide inventory ─────────────────────────────────────────────
   const dayMs = 24 * 60 * 60 * 1000
   const now = Date.now()
   const inventoryRows = [
@@ -249,25 +206,25 @@ async function seed() {
       name: 'Mancozeb 80 WP', chemical: 'Mancozeb', target: 'Botrytis cinerea',
       category: 'Fungicide', unit: 'L', used: 42, limit_amount: 60, price: 8.4,
       last_applied_at: new Date(now - 2 * 60 * 60 * 1000),
-      last_applied_zone_id: zById['Row 12'].id,
+      last_applied_zone_id: zByLabel['Row 1'].id,
     },
     {
       name: 'Abamectin 1.8 EC', chemical: 'Abamectin', target: 'Spider Mites',
       category: 'Acaricide', unit: 'L', used: 18.5, limit_amount: 20, price: 21.0,
       last_applied_at: new Date(now - 2 * dayMs),
-      last_applied_zone_id: zById['Row 9'].id,
+      last_applied_zone_id: zByLabel['Row 4'].id,
     },
     {
       name: 'Imidacloprid 200 SL', chemical: 'Imidacloprid', target: 'Whitefly',
       category: 'Insecticide', unit: 'L', used: 9, limit_amount: 25, price: 15.5,
       last_applied_at: new Date(now - 5 * dayMs),
-      last_applied_zone_id: zById['Row 3'].id,
+      last_applied_zone_id: zByLabel['Row 2'].id,
     },
     {
       name: 'Insecticidal Soap', chemical: 'Potassium salts', target: 'Aphids',
       category: 'Biocontrol', unit: 'L', used: 30, limit_amount: 100, price: 4.2,
       last_applied_at: new Date(now - dayMs),
-      last_applied_zone_id: zById['Row 4'].id,
+      last_applied_zone_id: zByLabel['Row 6'].id,
     },
   ]
   await db.insert(pesticide_inventory).values(inventoryRows)
