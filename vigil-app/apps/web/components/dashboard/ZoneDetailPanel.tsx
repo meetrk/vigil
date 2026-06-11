@@ -3,10 +3,9 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { Zone, Detection, TreatmentLog, TreatmentTask } from '@/lib/types'
+import { RISK_WINDOW_DAYS, scoreToStatus, statusColorVar } from '@/lib/risk'
 import { Icon } from './Icons'
 import { RiskPill } from './RiskPill'
-
-type Severity = 'low' | 'medium' | 'high'
 
 function timeAgo(ts: string): string {
   const diff = Date.now() - new Date(ts).getTime()
@@ -19,32 +18,11 @@ function timeAgo(ts: string): string {
   return `${days} day${days !== 1 ? 's' : ''} ago`
 }
 
-function computeRiskScore(detections: Detection[]): number {
-  const now = Date.now()
-  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000
-  const recent = detections.filter(
-    (d) => now - new Date(d.ts).getTime() < sevenDaysMs
-  )
-  const score = recent.reduce((acc, d) => {
-    if (d.severity === 'high') return acc + 5
-    if (d.severity === 'medium') return acc + 3
-    return acc + 1
-  }, 0)
-  return Math.min(100, score * 10)
-}
-
-function getTopSeverity(detections: Detection[]): Severity {
-  if (detections.some((d) => d.severity === 'high')) return 'high'
-  if (detections.some((d) => d.severity === 'medium')) return 'medium'
-  return 'low'
-}
-
 interface ZoneDetailPanelProps {
   zone: Zone
   detections: Detection[]
   logs: TreatmentLog[]
   tasks: TreatmentTask[]
-  /** Explicit risk score (0–100). When provided, overrides the detection-derived score. */
   riskScore?: number
   onClose: () => void
   onAssignTask: () => void
@@ -55,7 +33,7 @@ export function ZoneDetailPanel({
   detections,
   logs,
   tasks,
-  riskScore: riskScoreProp,
+  riskScore,
   onClose,
   onAssignTask,
 }: ZoneDetailPanelProps) {
@@ -72,12 +50,11 @@ export function ZoneDetailPanel({
     }
   }, [])
 
+  const score       = riskScore ?? 0
+  const topSeverity = scoreToStatus(score)
+  const scoreColor  = statusColorVar(topSeverity)
+
   const zoneDetections = detections.filter((d) => d.zone_id === zone.id)
-  const riskScore = riskScoreProp ?? computeRiskScore(zoneDetections)
-  const topSeverity: Severity =
-    riskScoreProp != null
-      ? riskScoreProp >= 70 ? 'high' : riskScoreProp >= 40 ? 'medium' : 'low'
-      : getTopSeverity(zoneDetections)
   const recentDetections = [...zoneDetections]
     .sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime())
     .slice(0, 5)
@@ -94,23 +71,15 @@ export function ZoneDetailPanel({
     .slice(0, 3)
 
   // Treatment history from logs + tasks
-  const zoneLogs = logs.filter((l) => l.zone_id === zone.id)
   const zoneTasks = tasks
     .filter((t) => t.zone_id === zone.id && t.status === 'completed')
     .slice(0, 3)
 
-  const scoreColor =
-    riskScore >= 70
-      ? 'var(--risk-high)'
-      : riskScore >= 40
-      ? 'var(--risk-med)'
-      : 'var(--risk-low)'
-
-  // Generate scatter dots from detection history (last 30 days)
-  const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000
+  // Generate scatter dots from detection history (last RISK_WINDOW_DAYS days)
+  const windowMs = RISK_WINDOW_DAYS * 24 * 60 * 60 * 1000
   const now = Date.now()
   const scatterDetections = zoneDetections
-    .filter((d) => now - new Date(d.ts).getTime() < thirtyDaysMs)
+    .filter((d) => now - new Date(d.ts).getTime() < windowMs)
     .sort((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime())
 
   // Portal to <body> so the fixed panel escapes the transformed `.content-inner`
@@ -170,7 +139,7 @@ export function ZoneDetailPanel({
                     lineHeight: 1.1,
                   }}
                 >
-                  {riskScore}
+                  {score}
                   <span style={{ fontSize: 15, color: 'var(--mute)' }}>/100</span>
                 </div>
               </div>
