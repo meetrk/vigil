@@ -1,3 +1,4 @@
 {
-  "installCommand": "cd ../.. && npm install"
+  "installCommand": "cd ../.. && npm install",
+  "buildCommand": "cd ../.. && node scripts/link-hoisted.mjs && cd apps/web && next build"
 }
