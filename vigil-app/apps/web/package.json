@@ -4,8 +4,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
-    "prebuild": "node ../../scripts/link-hoisted.mjs"
+    "start": "next start"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.81",
