@@ -1,6 +1,7 @@
 'use client'
 
 import { Icon } from './Icons'
+import { InfoCircleOutlined } from '@ant-design/icons'
 
 interface StatCardProps {
   label: string
@@ -28,7 +29,7 @@ export function StatCard({
   const deltaCls = `delta delta-${deltaDir}${good === false ? ' bad' : good === true ? ' good' : ''}`
   return (
     <div className="card stat-card">
-      <div className="label">{label} <span className="info-i">i</span></div>
+      <div className="label">{label} <InfoCircleOutlined className="info-i" /></div>
       <div className="icon" style={{ background: iconBg, color: iconColor }}>
         <Icon name={icon} size={18} />
       </div>
