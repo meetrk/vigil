@@ -1,6 +1,7 @@
 'use client'
 
 import { Icon } from '../../../components/dashboard/Icons'
+import { InfoCircleOutlined } from '@ant-design/icons'
 import { AreaLineChart } from '../../../components/dashboard/charts'
 import { GaugeMeter, DivergingBars } from '../../../components/dashboard/inputCharts'
 import { ComingSoonButton } from '../../../components/dashboard/ComingSoonButton'
@@ -130,25 +131,25 @@ export function InputsClient({ data }: { data: InputsClientData }) {
 
       <div className="stat-row" style={{ marginBottom: 16 }}>
         <div className="card stat-card">
-          <div className="label">Monthly Spend <span className="info-i">i</span></div>
+          <div className="label">Monthly Spend <InfoCircleOutlined className="info-i" /></div>
           <div className="icon" style={{ background: 'var(--primary-soft)', color: 'var(--primary-700)' }}><Icon name="coin" /></div>
           <div className="value">€{Math.round(totalSpend)}</div>
           <div className="delta delta-flat">of €{BUDGET_CAP.toLocaleString()} · {budgetPct}% used</div>
         </div>
         <div className="card stat-card">
-          <div className="label">Products in Use <span className="info-i">i</span></div>
+          <div className="label">Products in Use <InfoCircleOutlined className="info-i" /></div>
           <div className="icon" style={{ background: '#f0ecfb', color: '#8b5cf6' }}><Icon name="flask" /></div>
           <div className="value">{enriched.length}</div>
           <div className="delta delta-flat">across {distinctTargets} pest target{distinctTargets === 1 ? '' : 's'}</div>
         </div>
         <div className="card stat-card">
-          <div className="label">Near Legal Limit <span className="info-i">i</span></div>
+          <div className="label">Near Legal Limit <InfoCircleOutlined className="info-i" /></div>
           <div className="icon" style={{ background: 'var(--risk-med-bg)', color: 'var(--risk-med)' }}><Icon name="target" /></div>
           <div className="value">{nearLimit.length}</div>
           <div className={nearLimit.length > 0 ? 'delta delta-up bad' : 'delta delta-flat'}>{peakNear}</div>
         </div>
         <div className="card stat-card">
-          <div className="label">pH Balance <span className="info-i">i</span></div>
+          <div className="label">pH Balance <InfoCircleOutlined className="info-i" /></div>
           <div className="icon" style={{ background: phIn ? 'var(--risk-low-bg)' : 'var(--risk-med-bg)', color: phIn ? 'var(--primary)' : 'var(--risk-med)' }}><Icon name="droplet" /></div>
           <div className="value">{PH.current}</div>
           <div className={`delta ${phIn ? 'delta-down good' : 'delta-up bad'}`}>{phIn ? 'In target range' : 'Out of range'}</div>

@@ -306,7 +306,7 @@ body {
 .delta-up.bad { color: var(--negative); }
 .delta-down { color: var(--positive); }
 .delta-flat { color: var(--mute); }
-.stat-card .info-i { font-size: 10px; color: var(--mute); border: 1px solid var(--border); border-radius: 99px; padding: 0 5px; cursor: help; font-style: normal; }
+.info-i { font-size: 12px; color: var(--mute); cursor: help; vertical-align: middle; }
 .delta-flat { color: var(--mute); }
 
 /* ============================================================
