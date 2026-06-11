@@ -1,5 +1,5 @@
 import { OverviewClient } from './OverviewClient'
-import type { Zone, Detection, TreatmentTask } from '@vigil/types'
+import type { Zone, Detection, TreatmentTask } from '@/lib/types'
 import { appBaseUrl } from '@/lib/app-url'
 
 async function getZones(): Promise<Zone[]> {

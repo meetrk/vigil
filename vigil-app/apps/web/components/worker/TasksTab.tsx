@@ -6,7 +6,7 @@ import { TaskDetailScreen } from './TaskDetailScreen'
 import { TreatmentLogger } from './TreatmentLogger'
 import { SuccessToast } from './SuccessToast'
 import { Icon } from './icons'
-import type { Zone, TreatmentTask } from '@vigil/types'
+import type { Zone, TreatmentTask } from '@/lib/types'
 
 type Screen =
   | { name: 'list' }

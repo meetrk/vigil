@@ -2,7 +2,7 @@
 
 import { Icon } from './icons'
 import { RiskPill } from './RiskPill'
-import type { Zone, Detection } from '@vigil/types'
+import type { Zone, Detection } from '@/lib/types'
 
 export interface Assignment {
   zone: Zone

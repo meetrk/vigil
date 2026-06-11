@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { db, detections, isDbConfigured } from '@vigil/db'
+import { db, detections, isDbConfigured } from '@/lib/db'
 import { eq, gte, and } from 'drizzle-orm'
 import { appBaseUrl } from '@/lib/app-url'
 

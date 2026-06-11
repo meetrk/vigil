@@ -1,7 +1,7 @@
 'use client'
 
 import { useRef, useState, useMemo } from 'react'
-import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@vigil/types'
+import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@/lib/types'
 import { ZoneDetailPanel } from '@/components/dashboard/ZoneDetailPanel'
 import { TaskComposer } from '@/components/dashboard/TaskComposer'
 import { Toast } from '@/components/dashboard/Toast'

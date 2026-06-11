@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Icon } from './icons'
 import { RiskPill } from './RiskPill'
-import type { TreatmentTask, Zone } from '@vigil/types'
+import type { TreatmentTask, Zone } from '@/lib/types'
 
 interface TaskDetailScreenProps {
   task: TreatmentTask

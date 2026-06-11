@@ -11,7 +11,7 @@ import {
   treatment_logs,
   forecast_snapshots,
   isDbConfigured,
-} from '@vigil/db'
+} from '@/lib/db'
 import { desc, gte } from 'drizzle-orm'
 
 export const maxDuration = 60

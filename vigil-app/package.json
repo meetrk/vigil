@@ -2,14 +2,10 @@
   "name": "vigil",
   "private": true,
   "packageManager": "npm@10.9.2",
-  "workspaces": ["apps/*", "packages/*"],
   "scripts": {
-    "dev": "turbo dev",
-    "build": "turbo build",
-    "db:push": "turbo db:push"
-  },
-  "devDependencies": {
-    "turbo": "latest",
-    "typescript": "^5"
+    "dev": "npm --prefix apps/web run dev",
+    "build": "npm --prefix apps/web run build",
+    "db:push": "npm --prefix apps/web run db:push",
+    "db:seed": "npm --prefix apps/web run db:seed"
   }
 }

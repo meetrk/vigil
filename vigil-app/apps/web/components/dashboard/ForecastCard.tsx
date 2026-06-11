@@ -1,6 +1,6 @@
 'use client'
 
-import type { ForecastSnapshot, Zone } from '@vigil/types'
+import type { ForecastSnapshot, Zone } from '@/lib/types'
 import { Icon } from './Icons'
 
 const SPECIES_INFO: Record<string, { common: string; K: number; r: number }> = {

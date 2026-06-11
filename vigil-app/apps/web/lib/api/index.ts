@@ -8,7 +8,7 @@ import type {
   TaskCreateResponse,
   TreatmentLogCreate,
   ForecastSnapshot,
-} from '@vigil/types'
+} from '@/lib/types'
 
 const BASE =
   typeof process !== 'undefined'

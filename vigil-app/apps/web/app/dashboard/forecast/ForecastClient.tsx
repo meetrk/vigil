@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import type { Zone, Detection, ForecastSnapshot, TreatmentTask } from '@vigil/types'
+import type { Zone, Detection, ForecastSnapshot, TreatmentTask } from '@/lib/types'
 import { TaskComposer } from '@/components/dashboard/TaskComposer'
 import { Toast } from '@/components/dashboard/Toast'
 import { Icon } from '@/components/dashboard/Icons'

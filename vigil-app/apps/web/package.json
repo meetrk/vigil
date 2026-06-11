@@ -1,29 +1,35 @@
 {
-  "name": "@vigil/web",
+  "name": "vigil-web",
   "version": "0.0.1",
+  "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "db:push": "drizzle-kit push --config=lib/db/drizzle.config.ts",
+    "db:seed": "tsx lib/db/seed.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.81",
     "@ai-sdk/react": "^3.0.81",
+    "@neondatabase/serverless": "^0.10.4",
     "@openrouter/ai-sdk-provider": "^2.9.0",
     "@vercel/blob": "^2.4.0",
-    "@vigil/api": "*",
-    "@vigil/db": "*",
-    "@vigil/types": "*",
     "ai": "^6.0.197",
+    "dotenv": "^17.4.2",
+    "drizzle-orm": "^0.44.0",
     "jsqr": "^1.4.0",
     "next": "15",
     "react": "^19",
-    "react-dom": "^19"
+    "react-dom": "^19",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.0",
+    "tsx": "^4.20.6",
     "typescript": "^5"
   }
 }

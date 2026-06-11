@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import type { Zone, Detection, TreatmentLog, TreatmentTask } from '@vigil/types'
+import type { Zone, Detection, TreatmentLog, TreatmentTask } from '@/lib/types'
 import { Icon } from './Icons'
 import { RiskPill } from './RiskPill'
 

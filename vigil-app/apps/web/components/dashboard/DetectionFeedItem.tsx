@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import type { Detection } from '@vigil/types'
+import type { Detection } from '@/lib/types'
 import { RiskPill } from './RiskPill'
 
 type Severity = 'low' | 'medium' | 'high'

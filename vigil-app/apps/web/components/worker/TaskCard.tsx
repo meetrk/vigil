@@ -1,7 +1,7 @@
 'use client'
 
 import { Icon } from './icons'
-import type { TreatmentTask } from '@vigil/types'
+import type { TreatmentTask } from '@/lib/types'
 
 // Extended task with zone label for display
 export interface TaskWithZone extends TreatmentTask {

@@ -5,7 +5,7 @@ import {
   zones,
   treatment_logs,
   isDbConfigured,
-} from '@vigil/db'
+} from '@/lib/db'
 import { eq, desc, gte } from 'drizzle-orm'
 
 export interface InputsResponse {

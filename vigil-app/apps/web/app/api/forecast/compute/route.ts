@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { db, detections, forecast_snapshots, isDbConfigured } from '@vigil/db'
+import { db, detections, forecast_snapshots, isDbConfigured } from '@/lib/db'
 
 // ── Logistic-growth model params (PRD Section 7) ─────────────
 const K: Record<string, number> = {

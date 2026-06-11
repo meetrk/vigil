@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link'
-import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@vigil/types'
+import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@/lib/types'
 import { StatCard } from '../../components/dashboard/StatCard'
 import { ZoneGrid } from '../../components/dashboard/ZoneGrid'
 import { DetectionFeedItem } from '../../components/dashboard/DetectionFeedItem'

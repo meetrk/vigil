@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { Zone, Detection } from '@vigil/types'
+import type { Zone, Detection } from '@/lib/types'
 import { mapFill } from './RiskPill'
 
 type Severity = 'low' | 'medium' | 'high'
