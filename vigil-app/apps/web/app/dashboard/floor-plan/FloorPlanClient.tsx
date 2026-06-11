@@ -299,13 +299,12 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
                         zIndex: isSel ? 3 : 1,
                       }}
                     >
-                      <div style={{ textAlign: 'center', pointerEvents: 'none' }}>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: txt, lineHeight: 1 }}>
-                          {z.label}
-                        </div>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: txt, opacity: 0.9, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-                          {score}%
-                        </div>
+                      <div style={{
+                        display: 'flex', alignItems: 'baseline', gap: 6, pointerEvents: 'none',
+                        maxWidth: '94%', overflow: 'hidden', whiteSpace: 'nowrap',
+                      }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, color: txt, lineHeight: 1 }}>{z.label}</span>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: txt, opacity: 0.9, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{score}%</span>
                       </div>
                     </div>
                   )
@@ -358,8 +357,8 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
                   }}
                 >
                   <div className="zl-left">
-                    <span className="zl-tag" style={{ background: heatFill(score), color: heatText(score), fontSize: z.label.length > 3 ? 9 : 11 }}>
-                      {z.label.length > 4 ? (z.label.match(/\d+/)?.[0] ?? z.label.slice(0, 3)) : z.label}
+                    <span className="zl-tag" style={{ background: heatFill(score), color: heatText(score), fontSize: z.label.length > 6 ? 9 : 11 }}>
+                      {z.label.replace(/^Row\s*/, '')}
                     </span>
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 13 }}>{z.label}</div>

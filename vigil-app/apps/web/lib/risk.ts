@@ -24,48 +24,37 @@ export function scoreToStatus(score: number): Severity {
   return 'low'
 }
 
-// Continuous risk heat ramp: green → lime → yellow → amber → red.
-// Mirrors --risk-low (#16a34a) through --risk-high (#ef4444).
-export const HEAT_STOPS: [number, [number, number, number]][] = [
-  [0.00, [ 22, 163,  74]],
-  [0.40, [132, 204,  22]],
-  [0.56, [234, 179,   8]],
-  [0.70, [245, 158,  11]],
-  [0.85, [239,  68,  68]],
-]
-
-export function heatRgb(score: number): [number, number, number] {
-  const t = Math.max(0, Math.min(1, score / 100))
-  for (let i = 1; i < HEAT_STOPS.length; i++) {
-    const [a, ca] = HEAT_STOPS[i - 1]
-    const [b, cb] = HEAT_STOPS[i]
-    if (t <= b) {
-      const k = (t - a) / (b - a || 1)
-      return [0, 1, 2].map((j) => Math.round(ca[j] + (cb[j] - ca[j]) * k)) as [number, number, number]
-    }
-  }
-  return [239, 68, 68]
+// Discrete status palette — soft red / amber / deep green, matching the overview card.
+// One color per band so floor plan, overview, and legend are always identical.
+export const STATUS_RGB: Record<Severity, [number, number, number]> = {
+  high:   [255,  92,  92],
+  medium: [255, 178,  62],
+  low:    [ 30,  58,  32],
 }
+const STATUS_ALPHA: Record<Severity, number> = { high: 0.78, medium: 0.72, low: 0.85 }
 
 export function heatFill(score: number): string {
-  const [r, g, b] = heatRgb(score)
-  return `rgb(${r},${g},${b})`
+  const s = scoreToStatus(score)
+  const [r, g, b] = STATUS_RGB[s]
+  return `rgba(${r},${g},${b},${STATUS_ALPHA[s]})`
 }
 
 export function heatBorder(score: number): string {
-  const [r, g, b] = heatRgb(score)
+  const [r, g, b] = STATUS_RGB[scoreToStatus(score)]
   return `rgb(${Math.round(r * 0.8)},${Math.round(g * 0.8)},${Math.round(b * 0.8)})`
 }
 
 export function heatText(score: number): string {
-  const [r, g, b] = heatRgb(score)
+  const [r, g, b] = STATUS_RGB[scoreToStatus(score)]
   return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? 'var(--ink)' : '#ffffff'
 }
 
-// CSS gradient string built from the same stops — keeps legend bar in sync with cells.
-export const HEAT_GRADIENT = `linear-gradient(90deg, ${HEAT_STOPS.map(
-  ([p, c]) => `rgb(${c[0]},${c[1]},${c[2]}) ${Math.round(p * 100)}%`,
-).join(', ')})`
+// Legend bar with hard stops at thresholds (40/70) — matches cells exactly.
+export const HEAT_GRADIENT = `linear-gradient(90deg, ${[
+  `${heatFill(0)} 0%`, `${heatFill(0)} 40%`,
+  `${heatFill(50)} 40%`, `${heatFill(50)} 70%`,
+  `${heatFill(80)} 70%`, `${heatFill(80)} 100%`,
+].join(', ')})`
 
 export function statusColorVar(status: Severity): string {
   if (status === 'high') return 'var(--risk-high)'
