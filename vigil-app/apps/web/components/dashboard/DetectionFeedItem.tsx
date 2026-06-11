@@ -1,10 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import type { Detection } from '@/lib/types'
+import type { Detection, Severity } from '@/lib/types'
 import { RiskPill } from './RiskPill'
-
-type Severity = 'low' | 'medium' | 'high'
 
 function timeAgo(ts: string, now: number): string {
   const diff = now - new Date(ts).getTime()

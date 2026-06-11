@@ -1,6 +1,6 @@
 'use client'
 
-type Severity = 'low' | 'medium' | 'high'
+import type { Severity } from '@/lib/types'
 
 function severityToBand(severity: Severity): 'low' | 'med' | 'high' {
   if (severity === 'high') return 'high'
