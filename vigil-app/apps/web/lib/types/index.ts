@@ -2,6 +2,8 @@
 // Vigil — Shared TypeScript interfaces
 // ============================================================
 
+export type { Severity } from '../risk'
+
 export interface Farm {
   id: string
   name: string
