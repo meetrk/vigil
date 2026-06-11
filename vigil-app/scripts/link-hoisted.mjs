@@ -13,10 +13,20 @@
 
 import { existsSync, mkdirSync, lstatSync, rmSync, cpSync, symlinkSync } from 'node:fs'
 import { join, dirname, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const repoRoot = process.cwd() // run from vigil-app/
+// Resolve paths from the script's own location so this works whether it's
+// invoked from `vigil-app/` (Vercel installCommand) or `vigil-app/apps/web/`
+// (npm prebuild lifecycle).
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = dirname(__filename)
+const repoRoot = join(__dirname, '..') // scripts/ -> vigil-app/
 const targetNodeModules = join(repoRoot, 'apps', 'web', 'node_modules')
 const sourceNodeModules = join(repoRoot, 'node_modules')
+
+console.log(`[link-hoisted] repoRoot=${repoRoot}`)
+console.log(`[link-hoisted] target=${targetNodeModules}`)
+console.log(`[link-hoisted] source=${sourceNodeModules}`)
 
 // Packages to MOVE from the workspace's hoisted node_modules into
 // apps/web/node_modules so Vercel's @vercel/next builder can resolve
