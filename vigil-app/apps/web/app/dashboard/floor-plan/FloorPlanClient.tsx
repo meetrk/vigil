@@ -2,6 +2,14 @@
 
 import { useRef, useState, useMemo } from 'react'
 import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@/lib/types'
+import {
+  zoneRiskScore,
+  scoreToStatus,
+  heatFill,
+  heatBorder,
+  heatText,
+  HEAT_GRADIENT,
+} from '@/lib/risk'
 import { ZoneDetailPanel } from '@/components/dashboard/ZoneDetailPanel'
 import { TaskComposer } from '@/components/dashboard/TaskComposer'
 import { Toast } from '@/components/dashboard/Toast'
@@ -37,13 +45,8 @@ const DEMO_RISK: Record<string, number> = {
 function demoRisk(zoneId: string): number {
   return DEMO_RISK[zoneId] ?? (5 + ((parseInt(zoneId.replace('z', '')) * 37) % 22))
 }
-function realZoneScore(zoneId: string, dets: Detection[]): number {
-  const zd = dets.filter((d) => d.zone_id === zoneId)
-  if (!zd.length) return 0
-  if (zd.some((d) => d.severity === 'high'))   return 82
-  if (zd.some((d) => d.severity === 'medium')) return 50
-  return 18
-}
+
+
 /* Synthesize plausible detections for the demo layout so a clicked zone shows
    history that matches its heatmap risk score (more & hotter when risk is high). */
 const DEMO_SPECIES = ['Spider mites', 'Whitefly', 'Aphids', 'Thrips', 'Botrytis', 'Powdery mildew', 'Fungus gnats']
@@ -80,37 +83,6 @@ function buildDemoDetections(zones: Zone[]): Detection[] {
   return out
 }
 
-/* Continuous risk heat ramp in our palette: green → lime → yellow → amber → red.
-   Stops mirror --risk-low (#16a34a), --c-yellow (#eab308), --risk-med (#f59e0b)
-   and --risk-high (#ef4444); interpolated for a smooth heatmap gradient. */
-const HEAT_STOPS: [number, [number, number, number]][] = [
-  [0.00, [ 22, 163,  74]], // green  — low
-  [0.40, [132, 204,  22]], // lime-green
-  [0.56, [234, 179,   8]], // yellow
-  [0.70, [245, 158,  11]], // amber
-  [0.85, [239,  68,  68]], // red    — high (reached by ~85 so hotspots read red)
-]
-function heatRgb(score: number): [number, number, number] {
-  const t = Math.max(0, Math.min(1, score / 100))
-  for (let i = 1; i < HEAT_STOPS.length; i++) {
-    const [a, ca] = HEAT_STOPS[i - 1]
-    const [b, cb] = HEAT_STOPS[i]
-    if (t <= b) {
-      const k = (t - a) / (b - a || 1)
-      return [0, 1, 2].map((j) => Math.round(ca[j] + (cb[j] - ca[j]) * k)) as [number, number, number]
-    }
-  }
-  return [239, 68, 68]
-}
-function heatFill(score: number): string { const [r, g, b] = heatRgb(score); return `rgb(${r},${g},${b})` }
-function heatBorder(score: number): string { const [r, g, b] = heatRgb(score); return `rgb(${Math.round(r * 0.8)},${Math.round(g * 0.8)},${Math.round(b * 0.8)})` }
-function heatText(score: number): string {
-  const [r, g, b] = heatRgb(score)
-  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? 'var(--ink)' : '#ffffff'
-}
-// CSS gradient string built from the same stops — keeps the legend bar in sync with the cells.
-const HEAT_GRADIENT = `linear-gradient(90deg, ${HEAT_STOPS.map(([p, c]) => `rgb(${c[0]},${c[1]},${c[2]}) ${Math.round(p * 100)}%`).join(', ')})`
-
 interface FloorPlanClientProps {
   zones: Zone[]
   detections: Detection[]
@@ -130,11 +102,21 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
   const maxY = zones.length ? Math.min(100, Math.max(...zones.map(z => z.y + (z.h ?? 14))) + PAD) : 100
   const spanW = maxX - minX
   const spanH = maxY - minY
+
   // In demo mode the API returns no detections, so synthesize some that match each zone's risk.
   const panelDetections = useMemo(
     () => (demoMode ? buildDemoDetections(zones) : detections),
     [demoMode, zones, detections],
   )
+
+  // Pre-compute scores for all zones once so sorting/flagging/rendering are consistent.
+  const scoreMap = useMemo(() => {
+    const m: Record<string, number> = {}
+    for (const z of zones) {
+      m[z.id] = demoMode ? demoRisk(z.id) : zoneRiskScore(z.id, detections)
+    }
+    return m
+  }, [demoMode, zones, detections])
 
   const [selectedZone, setSelectedZone]   = useState<Zone | null>(null)
   const [composerOpen, setComposerOpen]   = useState(false)
@@ -148,14 +130,8 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
   const fileInputRef = useRef<HTMLInputElement>(null)
   const mapRef       = useRef<HTMLDivElement>(null)
 
-  const getScore = useMemo(
-    () => demoMode
-      ? (z: Zone) => demoRisk(z.id)
-      : (z: Zone) => realZoneScore(z.id, detections),
-    [demoMode, detections],
-  )
-  const zonesSorted  = [...zones].sort((a, b) => getScore(b) - getScore(a))
-  const flaggedCount = zones.filter((z) => getScore(z) >= 40).length
+  const zonesSorted  = [...zones].sort((a, b) => scoreMap[b.id] - scoreMap[a.id])
+  const flaggedCount = zones.filter((z) => scoreMap[z.id] >= 40).length
 
   function openComposer(prefill: { zoneId?: string; pest?: string }) {
     setSelectedZone(null)
@@ -297,7 +273,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
               }}>
                 {zones.map((z) => {
                   if (z.x == null) return null
-                  const score  = getScore(z)
+                  const score  = scoreMap[z.id]
                   const isSel  = selectedZone?.id === z.id
                   const txt    = heatText(score)
                   const left = (z.x - minX) / spanW * 100
@@ -323,13 +299,12 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
                         zIndex: isSel ? 3 : 1,
                       }}
                     >
-                      <div style={{ textAlign: 'center', pointerEvents: 'none' }}>
-                        <div style={{ fontSize: 13, fontWeight: 800, color: txt, lineHeight: 1 }}>
-                          {z.label}
-                        </div>
-                        <div style={{ fontSize: 11, fontWeight: 700, color: txt, opacity: 0.9, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-                          {score}%
-                        </div>
+                      <div style={{
+                        display: 'flex', alignItems: 'baseline', gap: 6, pointerEvents: 'none',
+                        maxWidth: '94%', overflow: 'hidden', whiteSpace: 'nowrap',
+                      }}>
+                        <span style={{ fontSize: 11, fontWeight: 800, color: txt, lineHeight: 1 }}>{z.label}</span>
+                        <span style={{ fontSize: 10, fontWeight: 700, color: txt, opacity: 0.9, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{score}%</span>
                       </div>
                     </div>
                   )
@@ -369,7 +344,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 8 }}>
             {zonesSorted.map((z) => {
-              const score = getScore(z)
+              const score = scoreMap[z.id]
               const isSel = selectedZone?.id === z.id
               return (
                 <div
@@ -382,8 +357,8 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
                   }}
                 >
                   <div className="zl-left">
-                    <span className="zl-tag" style={{ background: heatFill(score), color: heatText(score), fontSize: z.label.length > 3 ? 9 : 11 }}>
-                      {z.label.length > 4 ? (z.label.match(/\d+/)?.[0] ?? z.label.slice(0, 3)) : z.label}
+                    <span className="zl-tag" style={{ background: heatFill(score), color: heatText(score), fontSize: z.label.length > 6 ? 9 : 11 }}>
+                      {z.label.replace(/^Row\s*/, '')}
                     </span>
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 13 }}>{z.label}</div>
@@ -437,7 +412,7 @@ export function FloorPlanClient({ zones: dbZones, detections, tasks, logs }: Flo
         <ZoneDetailPanel
           zone={selectedZone}
           detections={panelDetections}
-          riskScore={getScore(selectedZone)}
+          riskScore={scoreMap[selectedZone.id]}
           logs={logs}
           tasks={tasks}
           onClose={() => setSelectedZone(null)}

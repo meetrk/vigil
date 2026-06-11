@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import type { Severity } from '@/lib/types'
 import { SuggestionCard, type AISuggestion } from './SuggestionCard'
 import { VoiceNoteRecorder } from './VoiceNoteRecorder'
 import { Icon } from './icons'
@@ -34,7 +35,6 @@ const AI_SUGGESTIONS: AISuggestion[] = [
 ]
 
 type Phase = 'results' | 'voice'
-type Severity = 'low' | 'medium' | 'high'
 
 interface PestSheetProps {
   zoneLabel: string

@@ -2,20 +2,7 @@
 
 import { useState } from 'react'
 import type { Zone, Detection } from '@/lib/types'
-import { mapFill } from './RiskPill'
-
-type Severity = 'low' | 'medium' | 'high'
-
-function zoneRisk(zone: Zone, detections: Detection[]): Severity {
-  const now = Date.now()
-  const threeDaysMs = 3 * 24 * 60 * 60 * 1000
-  const recent = detections.filter(
-    (d) => d.zone_id === zone.id && Date.now() - new Date(d.ts).getTime() < threeDaysMs
-  )
-  if (recent.some((d) => d.severity === 'high')) return 'high'
-  if (recent.some((d) => d.severity === 'medium')) return 'medium'
-  return 'low'
-}
+import { zoneRiskScore, scoreToStatus, heatFill, heatBorder, heatText, statusColorVar } from '@/lib/risk'
 
 interface ZoneGridProps {
   zones: Zone[]
@@ -36,7 +23,7 @@ export function ZoneGrid({
 }: ZoneGridProps) {
   const [tooltip, setTooltip] = useState<{
     zone: Zone
-    severity: Severity
+    score: number
     cx: number
     top: number
     bottom: number
@@ -71,10 +58,10 @@ export function ZoneGrid({
           maxHeight: '100%',
         }}>
           {zones.map((zone) => {
-            const severity = zoneRisk(zone, detections)
-            const fill = mapFill(severity)
-            const borderColor =
-              severity === 'low' ? 'rgba(159,232,112,0.55)' : 'var(--map-outline)'
+            const score = zoneRiskScore(zone.id, detections)
+            const fill = heatFill(score)
+            const borderColor = heatBorder(score)
+            const labelColor = heatText(score)
             const isSelected = selectedZoneId === zone.id
 
             // Remap coords relative to the bounding box so zones fill the canvas
@@ -94,13 +81,14 @@ export function ZoneGrid({
                   height: h + '%',
                   background: fill,
                   borderColor,
+                  color: labelColor,
                 }}
                 onClick={() => onZoneClick?.(zone)}
                 onMouseEnter={(e) => {
                   const el = e.currentTarget
                   setTooltip({
                     zone,
-                    severity,
+                    score,
                     cx: el.offsetLeft + el.offsetWidth / 2,
                     top: el.offsetTop,
                     bottom: el.offsetTop + el.offsetHeight,
@@ -115,6 +103,8 @@ export function ZoneGrid({
 
           {tooltip && (() => {
             const flip = tooltip.top < 96
+            const status = scoreToStatus(tooltip.score)
+            const statusColor = statusColorVar(status)
             const zoneDetections = detections.filter((d) => d.zone_id === tooltip.zone.id)
             const topSpecies = zoneDetections.length > 0
               ? zoneDetections[zoneDetections.length - 1].species
@@ -137,18 +127,8 @@ export function ZoneGrid({
                 </div>
                 <div className="t-row">
                   <span>Risk</span>
-                  <span
-                    style={{
-                      fontWeight: 700,
-                      color:
-                        tooltip.severity === 'high'
-                          ? 'var(--risk-high)'
-                          : tooltip.severity === 'medium'
-                          ? 'var(--risk-med)'
-                          : 'var(--risk-low)',
-                    }}
-                  >
-                    {tooltip.severity.toUpperCase()}
+                  <span style={{ fontWeight: 700, color: statusColor }}>
+                    {status.toUpperCase()} ({tooltip.score})
                   </span>
                 </div>
               </div>
@@ -157,17 +137,18 @@ export function ZoneGrid({
         </div>
       </div>
 
+      {/* Legend — swatches sampled from the shared heat ramp */}
       <div className="map-legend">
         <span className="lg">
-          <span className="sw" style={{ background: '#ff5c5c' }} />
+          <span className="sw" style={{ background: heatFill(90) }} />
           Critical
         </span>
         <span className="lg">
-          <span className="sw" style={{ background: '#ffb23e' }} />
+          <span className="sw" style={{ background: heatFill(55) }} />
           Watch
         </span>
         <span className="lg">
-          <span className="sw" style={{ background: '#1e3a20', border: '1px solid rgba(159,232,112,0.5)' }} />
+          <span className="sw" style={{ background: heatFill(5), border: '1px solid rgba(159,232,112,0.5)' }} />
           Clear
         </span>
       </div>
