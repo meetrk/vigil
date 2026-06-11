@@ -15,26 +15,27 @@ interface ForecastClientProps {
   tasks: TreatmentTask[]
 }
 
+// Row numbers match T2 seed distribution: 1,4,6 → HIGH; 2,9,12 → MED; 3,5 → LOW
 const DEMO_FORECASTS = [
   {
     key: 'botrytis',   name: 'Botrytis cinerea', common: 'Grey mould',
     eta: 4,  band: 'high', status: 'CRITICAL', sev: 'HIGH',
-    zones: [14, 42, 9], K: 10, r: 0.15,
+    zones: [1, 4, 6], K: 10, r: 0.15,
   },
   {
     key: 'spidermite', name: 'Spider Mites',     common: 'Tetranychus',
     eta: 6,  band: 'high', status: 'CRITICAL', sev: 'HIGH',
-    zones: [14, 42, 5], K: 15, r: 0.20,
+    zones: [4, 6, 1], K: 15, r: 0.20,
   },
   {
     key: 'whitefly',   name: 'Whitefly',         common: 'Trialeurodes',
     eta: 11, band: 'med',  status: 'WATCH',    sev: 'MEDIUM',
-    zones: [9, 22, 27],  K: 12, r: 0.18,
+    zones: [2, 9, 12], K: 12, r: 0.18,
   },
   {
     key: 'aphid',      name: 'Aphids',            common: 'Aphidoidea',
     eta: 19, band: 'low',  status: 'CLEAR',    sev: 'LOW',
-    zones: [27, 18],      K: 8,  r: 0.22,
+    zones: [3, 5],     K: 8,  r: 0.22,
   },
 ]
 
