@@ -89,13 +89,32 @@ describe('scoreToStatus', () => {
 })
 
 describe('heat color helpers', () => {
-  it('heatFill returns an rgb() string', () => {
-    expect(heatFill(0)).toMatch(/^rgb\(\d+,\d+,\d+\)$/)
-    expect(heatFill(100)).toMatch(/^rgb\(\d+,\d+,\d+\)$/)
+  it('heatFill returns an rgba() string', () => {
+    expect(heatFill(0)).toMatch(/^rgba\(\d+,\d+,\d+,[\d.]+\)$/)
+    expect(heatFill(100)).toMatch(/^rgba\(\d+,\d+,\d+,[\d.]+\)$/)
   })
 
-  it('heatFill at 0 is rgb(22,163,74)', () => {
-    expect(heatFill(0)).toBe('rgb(22,163,74)')
+  it('heatFill at 0 (low) is rgba(30,58,32,0.85)', () => {
+    expect(heatFill(0)).toBe('rgba(30,58,32,0.85)')
+  })
+
+  it('heatFill at 50 (medium) is rgba(255,178,62,0.72)', () => {
+    expect(heatFill(50)).toBe('rgba(255,178,62,0.72)')
+  })
+
+  it('heatFill at 80 (high) is rgba(255,92,92,0.78)', () => {
+    expect(heatFill(80)).toBe('rgba(255,92,92,0.78)')
+  })
+
+  it('heatFill has hard stops at thresholds 40 and 70', () => {
+    expect(heatFill(39)).not.toBe(heatFill(40))
+    expect(heatFill(69)).not.toBe(heatFill(70))
+  })
+
+  it('heatFill boundaries align with scoreToStatus', () => {
+    expect(heatFill(39)).toBe(heatFill(0))   // both low
+    expect(heatFill(40)).toBe(heatFill(50))  // both medium
+    expect(heatFill(70)).toBe(heatFill(80))  // both high
   })
 
   it('heatBorder returns an rgb() string', () => {
@@ -106,8 +125,12 @@ describe('heat color helpers', () => {
     expect(heatText(0)).toBe('#ffffff')
   })
 
-  it('heatText returns var(--ink) for light yellow background (score 55)', () => {
+  it('heatText returns var(--ink) for amber background (score 55)', () => {
     expect(heatText(55)).toBe('var(--ink)')
+  })
+
+  it('heatText returns #ffffff for red background (score 80)', () => {
+    expect(heatText(80)).toBe('#ffffff')
   })
 })
 

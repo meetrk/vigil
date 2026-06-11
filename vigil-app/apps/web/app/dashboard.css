@@ -369,7 +369,7 @@ body {
   transition: transform .12s, box-shadow .12s, filter .12s;
 }
 .map-zone:hover { transform: translateY(-2px) scale(1.015); box-shadow: 0 4px 14px rgba(0,0,0,0.14); z-index: 5; filter: brightness(0.96); }
-.map-zone .zlabel { font-size: 10px; font-weight: 700; color: var(--map-label); font-family: var(--font-body); pointer-events: none; text-shadow: none; }
+.map-zone .zlabel { font-size: 10px; font-weight: 700; color: inherit; font-family: var(--font-body); pointer-events: none; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 94%; }
 .map-zone.sel { outline: 2px solid var(--ink-deep); outline-offset: 2px; }
 .map-legend { position: absolute; bottom: 14px; left: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
 .map-legend .lg { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink); background: rgba(255,255,255,0.88); padding: 5px 10px; border-radius: 99px; backdrop-filter: blur(4px); }

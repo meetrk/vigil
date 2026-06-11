@@ -31,8 +31,3 @@ export function riskColor(severity: Severity): string {
   return 'var(--risk-low)'
 }
 
-export function mapFill(severity: Severity): string {
-  if (severity === 'high') return 'rgba(255,92,92,0.78)'
-  if (severity === 'medium') return 'rgba(255,178,62,0.72)'
-  return 'rgba(30,58,32,0.85)'
-}
