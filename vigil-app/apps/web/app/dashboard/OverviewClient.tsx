@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@/lib/types'
+import { zoneRiskScore, scoreToStatus, statusColorVar } from '@/lib/risk'
 import { StatCard } from '../../components/dashboard/StatCard'
 import { ZoneGrid } from '../../components/dashboard/ZoneGrid'
 import { DetectionFeedItem } from '../../components/dashboard/DetectionFeedItem'
@@ -60,20 +61,12 @@ function computeDetectionMix(detections: Detection[]) {
   return out
 }
 
-function computeHealth(zones: Zone[], detections: Detection[], now: number) {
-  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000
-  const recent = detections.filter((d) => now - new Date(d.ts).getTime() < sevenDaysMs)
-  const sevByZone = new Map<string, Severity>()
-  for (const d of recent) {
-    const cur = sevByZone.get(d.zone_id)
-    const rank: Record<Severity, number> = { low: 1, medium: 2, high: 3 }
-    if (!cur || rank[d.severity as Severity] > rank[cur]) sevByZone.set(d.zone_id, d.severity as Severity)
-  }
+function computeHealth(zones: Zone[], detections: Detection[]) {
   let healthy = 0, watch = 0, critical = 0
   for (const z of zones) {
-    const s = sevByZone.get(z.id)
-    if (s === 'high') critical += 1
-    else if (s === 'medium') watch += 1
+    const status = scoreToStatus(zoneRiskScore(z.id, detections))
+    if (status === 'high') critical += 1
+    else if (status === 'medium') watch += 1
     else healthy += 1
   }
   const total = Math.max(1, zones.length)
@@ -89,8 +82,6 @@ function computeHealth(zones: Zone[], detections: Detection[], now: number) {
 }
 
 /* -------- Stats -------- */
-type Severity = 'low' | 'medium' | 'high'
-
 function computeStats(zones: Zone[], detections: Detection[], tasks: TreatmentTask[], now: number) {
   const todayMs = 24 * 60 * 60 * 1000
   const sevenDaysMs = 7 * todayMs
@@ -110,15 +101,14 @@ function computeStats(zones: Zone[], detections: Detection[], tasks: TreatmentTa
   }
 }
 
-function computeRanking(zones: Zone[], detections: Detection[], now: number) {
-  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000
+function computeRanking(zones: Zone[], detections: Detection[]) {
   return zones.map(zone => {
-    const recent = detections.filter(d => d.zone_id === zone.id && now - new Date(d.ts).getTime() < sevenDaysMs)
-    const score = Math.min(100, recent.length * 10)
+    const score = zoneRiskScore(zone.id, detections)
+    const severity = scoreToStatus(score)
+    const zoneDetections = detections.filter(d => d.zone_id === zone.id)
     const speciesCount: Record<string, number> = {}
-    for (const d of recent) speciesCount[d.species] = (speciesCount[d.species] ?? 0) + 1
+    for (const d of zoneDetections) speciesCount[d.species] = (speciesCount[d.species] ?? 0) + 1
     const topSpecies = Object.entries(speciesCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '—'
-    const severity: Severity = recent.some(d => d.severity === 'high') ? 'high' : recent.some(d => d.severity === 'medium') ? 'medium' : 'low'
     return { zone, score, topSpecies, severity }
   }).filter(z => z.score > 0).sort((a, b) => b.score - a.score).slice(0, 5)
 }
@@ -222,11 +212,11 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
   useEffect(() => { if (nowRef.current === 0) nowRef.current = Date.now() }, [])
 
   const stats = useMemo(() => computeStats(zones, detections, tasks, nowRef.current || Date.now()), [zones, detections, tasks])
-  const ranking = useMemo(() => computeRanking(zones, detections, nowRef.current || Date.now()), [zones, detections])
+  const ranking = useMemo(() => computeRanking(zones, detections), [zones, detections])
   const series = useMemo(() => computeDetectionSeries(detections, nowRef.current || Date.now()), [detections])
   const mix = useMemo(() => computeDetectionMix(detections), [detections])
   const mixTotal = mix.reduce((s, m) => s + m.count, 0)
-  const health = useMemo(() => computeHealth(zones, detections, nowRef.current || Date.now()), [zones, detections])
+  const health = useMemo(() => computeHealth(zones, detections), [zones, detections])
   const feedDetections = [...detections].sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime()).slice(0, 8)
 
   function openComposer(prefill: { zoneId?: string; pest?: string }) {
@@ -344,7 +334,7 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
             {ranking.length === 0
               ? <tr><td colSpan={5} style={{ textAlign: 'center', color: 'var(--mute)', padding: 24 }}>No high-risk zones detected</td></tr>
               : ranking.map(({ zone, score, topSpecies, severity }, i) => {
-                  const scoreColor = severity === 'high' ? 'var(--risk-high)' : severity === 'medium' ? 'var(--risk-med)' : 'var(--risk-low)'
+                  const scoreColor = statusColorVar(severity)
                   return (
                     <tr key={zone.id} className="clickable" onClick={() => setSelectedZone(zone)}>
                       <td><span className="rank-badge">{i + 1}</span></td>
@@ -367,7 +357,9 @@ export function OverviewClient({ zones, initialDetections, tasks: initialTasks }
       </div>
 
       {selectedZone && (
-        <ZoneDetailPanel zone={selectedZone} detections={detections.filter(d => d.zone_id === selectedZone.id)} logs={[]} tasks={tasks.filter(t => t.zone_id === selectedZone.id)} onClose={() => setSelectedZone(null)}
+        <ZoneDetailPanel zone={selectedZone} detections={detections} logs={[]} tasks={tasks.filter(t => t.zone_id === selectedZone.id)}
+          riskScore={zoneRiskScore(selectedZone.id, detections)}
+          onClose={() => setSelectedZone(null)}
           onAssignTask={() => openComposer({ zoneId: selectedZone.id })} />
       )}
       {composerOpen && (
