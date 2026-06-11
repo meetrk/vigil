@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
 import { AIChatPanel } from '@/components/dashboard/AIChatPanel'
+import { Icon } from '@/components/dashboard/Icons'
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: 'overview' },
@@ -13,39 +14,6 @@ const NAV = [
   { href: '/dashboard/campaigns', label: 'Campaigns', icon: 'campaigns' },
   { href: '/dashboard/history', label: 'Action History', icon: 'history' },
 ]
-
-const ICON_PATHS: Record<string, React.ReactNode> = {
-  overview: <><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></>,
-  floorplan: <><path d="M3 3h18v18H3z"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18" opacity=".5"/></>,
-  forecast: <><path d="M3 17l5-5 4 4 8-8"/><path d="M21 8v5h-5"/></>,
-  flask: <><path d="M9 3h6M10 3v6l-4.5 8A2.5 2.5 0 0 0 7.8 21h8.4a2.5 2.5 0 0 0 2.3-4L14 9V3"/><path d="M8 15h8"/></>,
-  campaigns: <><path d="M14 4l6 6"/><path d="M5 21l4-1 9.5-9.5a2.1 2.1 0 0 0-3-3L6 17l-1 4z"/><path d="M8 8l-3.5-1L3 4"/></>,
-  history: <><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>,
-  settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 0 1-4 0v-.1A1.6 1.6 0 0 0 6.8 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 4 13.9H3.9a2 2 0 0 1 0-4H4a1.6 1.6 0 0 0 1.5-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 11 4V3.9a2 2 0 0 1 4 0V4a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 20 11h.1a2 2 0 0 1 0 4H20a1.6 1.6 0 0 0-1.5 1z"/></>,
-  eye: <><path d="M1 12S5 4 12 4s11 8 11 8-4 8-11 8S1 12 1 12"/><circle cx="12" cy="12" r="3"/></>,
-  bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></>,
-  sparkle: <><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/></>,
-  search: <><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></>,
-  signout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></>,
-  chevright: <><path d="M9 18l6-6-6-6"/></>,
-}
-
-function Icon({ name, size = 20 }: { name: string; size?: number }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      width={size}
-      height={size}
-    >
-      {ICON_PATHS[name]}
-    </svg>
-  )
-}
 
 function Sidebar({ pathname }: { pathname: string }) {
   return (
