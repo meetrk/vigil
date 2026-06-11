@@ -1,6 +1,0 @@
-{
-  "buildCommand": "node ./scripts/link-hoisted.mjs && ls -la apps/web/node_modules/next 2>&1 | head -3 && cd apps/web && npm run build",
-  "outputDirectory": "apps/web/.next",
-  "installCommand": "npm install",
-  "framework": "nextjs"
-}

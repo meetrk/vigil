@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import type { Zone } from '@vigil/types'
+import type { Zone } from '@/lib/types'
 import { Icon } from './Icons'
 
 const WORKERS = ['Anna K.', 'Boris M.', 'Lena V.']

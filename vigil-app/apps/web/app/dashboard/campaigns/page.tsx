@@ -1,5 +1,5 @@
 import { CampaignsClient } from './CampaignsClient'
-import type { Zone, TreatmentTask } from '@vigil/types'
+import type { Zone, TreatmentTask } from '@/lib/types'
 import { appBaseUrl } from '@/lib/app-url'
 
 async function safeFetchJson<T>(path: string): Promise<T[]> {

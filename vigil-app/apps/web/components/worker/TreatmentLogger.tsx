@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { Icon } from './icons'
-import type { TreatmentTask } from '@vigil/types'
+import type { TreatmentTask } from '@/lib/types'
 
 interface TreatmentLoggerProps {
   task: TreatmentTask

@@ -7,7 +7,7 @@ import { LiveWalkScreen } from './LiveWalkScreen'
 import { PestSheet } from './PestSheet'
 import { SuccessToast } from './SuccessToast'
 import { Icon } from './icons'
-import type { Zone, Detection } from '@vigil/types'
+import type { Zone, Detection } from '@/lib/types'
 
 type Screen =
   | { name: 'list' }

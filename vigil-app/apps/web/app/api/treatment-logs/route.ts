@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { db, treatment_logs, treatment_tasks, zones, isDbConfigured } from '@vigil/db'
+import { db, treatment_logs, treatment_tasks, zones, isDbConfigured } from '@/lib/db'
 import { eq, desc } from 'drizzle-orm'
 
 export async function GET() {

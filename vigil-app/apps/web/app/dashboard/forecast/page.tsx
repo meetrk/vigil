@@ -1,5 +1,5 @@
 import { ForecastClient } from './ForecastClient'
-import type { Zone, Detection, ForecastSnapshot, TreatmentTask } from '@vigil/types'
+import type { Zone, Detection, ForecastSnapshot, TreatmentTask } from '@/lib/types'
 import { appBaseUrl } from '@/lib/app-url'
 
 async function safeFetchJson<T>(path: string): Promise<T[]> {

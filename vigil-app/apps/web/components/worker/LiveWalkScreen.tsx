@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { Icon } from './icons'
-import type { Zone } from '@vigil/types'
+import type { Zone } from '@/lib/types'
 
 interface LiveWalkScreenProps {
   zone: Zone

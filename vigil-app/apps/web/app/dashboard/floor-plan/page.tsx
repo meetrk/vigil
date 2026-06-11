@@ -1,5 +1,5 @@
 import { FloorPlanClient } from './FloorPlanClient'
-import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@vigil/types'
+import type { Zone, Detection, TreatmentTask, TreatmentLog } from '@/lib/types'
 import { appBaseUrl } from '@/lib/app-url'
 
 async function safeFetchJson<T>(path: string): Promise<T[]> {
