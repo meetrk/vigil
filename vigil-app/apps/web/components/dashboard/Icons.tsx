@@ -14,6 +14,7 @@ import {
   CheckOutlined,
   ClockCircleOutlined,
   CloseOutlined,
+  CloudOutlined,
   DollarCircleOutlined,
   DownloadOutlined,
   EnvironmentOutlined,
@@ -84,9 +85,10 @@ const ANTD_MAP: Record<string, AntIcon> = {
   sliders:     SlidersOutlined,
   target:      AimOutlined,
   clock:       ClockCircleOutlined,
+  droplet:     CloudOutlined,
 }
 
-// Custom SVG fallbacks for icons with no good antd equivalent
+// Custom SVG fallbacks — kept only for icons with no antd equivalent
 const CUSTOM_SVG: Record<string, React.ReactNode> = {
   leaf: (
     <>
@@ -101,7 +103,6 @@ const CUSTOM_SVG: Record<string, React.ReactNode> = {
       <path d="M15 4h2M15 7h3M17 10h2" />
     </>
   ),
-  droplet: <path d="M12 2.7l5.5 6.6a7 7 0 1 1-11 0z" />,
 }
 
 interface IconProps {
