@@ -11,29 +11,22 @@
 // node_modules. Hard links cost nothing on the same filesystem; on systems
 // that don't allow hardlinks we fall back to a recursive copy.
 
-import { existsSync, mkdirSync, lstatSync, rmSync, cpSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { existsSync, mkdirSync, lstatSync, rmSync, cpSync, symlinkSync } from 'node:fs'
+import { join, dirname, relative } from 'node:path'
 
 const repoRoot = process.cwd() // run from vigil-app/
 const targetNodeModules = join(repoRoot, 'apps', 'web', 'node_modules')
 const sourceNodeModules = join(repoRoot, 'node_modules')
 
-// Runtime deps that any of our function bundles need to resolve from
-// apps/web. Listed explicitly so we don't drag the entire workspace
-// node_modules into apps/web.
+// Packages to MOVE from the workspace's hoisted node_modules into
+// apps/web/node_modules so Vercel's @vercel/next builder can resolve
+// them from the auto-generated apps/web/noop.js. Each package is copied
+// to apps/web, then the workspace-root copy is replaced with a symlink
+// back — leaving exactly one set of files (so React/Next singleton
+// invariants and TypeScript type identity are preserved) while making
+// the package physically present under apps/web/node_modules.
 const PACKAGES = [
   'next',
-  'react',
-  'react-dom',
-  '@vercel/blob',
-  '@neondatabase/serverless',
-  '@ai-sdk/anthropic',
-  '@ai-sdk/react',
-  '@openrouter/ai-sdk-provider',
-  'ai',
-  'jsqr',
-  'drizzle-orm',
-  'zod',
 ]
 
 mkdirSync(targetNodeModules, { recursive: true })
@@ -60,7 +53,16 @@ for (const pkg of PACKAGES) {
   // (so any internal symlinks in @vercel/blob etc. are resolved to real
   // files) and writes a real tree at the destination.
   cpSync(src, dst, { recursive: true, dereference: true, errorOnExist: false })
-  console.log(`[link-hoisted] copied ${pkg}`)
+
+  // Replace the workspace-root copy with a symlink to the apps/web one
+  // so there's only a single set of files. This keeps React/Next
+  // singleton invariants intact and stops TypeScript from seeing two
+  // copies of the same type with separate private fields.
+  rmSync(src, { recursive: true, force: true })
+  const relTarget = relative(dirname(src), dst)
+  symlinkSync(relTarget, src, 'dir')
+
+  console.log(`[link-hoisted] moved ${pkg} -> apps/web/node_modules/${pkg} (root symlinked back)`)
   copied++
 }
 
