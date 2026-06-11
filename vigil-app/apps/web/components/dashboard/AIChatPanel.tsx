@@ -87,7 +87,12 @@ export function AIChatPanel({ open, onClose }: AIChatPanelProps) {
             </div>
           )}
           {error && (
-            <div className="ai-error">Something went wrong. Try again.</div>
+            <div className="ai-error">
+              Something went wrong. Try again.
+              {error.message && (
+                <div className="ai-error-detail">{error.message.slice(0, 140)}</div>
+              )}
+            </div>
           )}
         </div>
 

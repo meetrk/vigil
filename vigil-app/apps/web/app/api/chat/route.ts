@@ -115,16 +115,22 @@ ${context}`
     const REAL_ANTHROPIC_KEY = ANTHROPIC_KEY?.startsWith('sk-ant-') ? ANTHROPIC_KEY : undefined
 
     let model: LanguageModel
+    let providerBranch: string
     if (OPENROUTER_KEY) {
       const openrouter = createOpenRouter({ apiKey: OPENROUTER_KEY })
       model = openrouter.chat('anthropic/claude-sonnet-4.5')
+      providerBranch = 'openrouter'
     } else if (REAL_ANTHROPIC_KEY) {
       const anthropic = createAnthropic({ apiKey: REAL_ANTHROPIC_KEY })
       model = anthropic('claude-sonnet-4-5')
+      providerBranch = 'anthropic'
     } else {
       // Vercel AI Gateway via AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN
       model = gateway('anthropic/claude-sonnet-4.6')
+      providerBranch = 'gateway'
     }
+
+    console.log(`[POST /api/chat] provider=${providerBranch}`)
 
     const result = streamText({
       model,
@@ -132,7 +138,13 @@ ${context}`
       messages: modelMessages,
     })
 
-    return result.toUIMessageStreamResponse()
+    return result.toUIMessageStreamResponse({
+      onError: (err) => {
+        const msg = err instanceof Error ? err.message : 'AI provider error'
+        console.error(`[POST /api/chat] provider=${providerBranch} stream error:`, err)
+        return msg
+      },
+    })
   } catch (err) {
     console.error('[POST /api/chat]', err)
     return new Response(
