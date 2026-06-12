@@ -52,6 +52,7 @@ export const zones = pgTable('zones', {
   y: real('y').notNull(),
   w: real('w').notNull(),
   h: real('h').notNull(),
+  assigned_to: text('assigned_to'), // worker display name; null = unassigned
 })
 
 export const detections = pgTable('detections', {

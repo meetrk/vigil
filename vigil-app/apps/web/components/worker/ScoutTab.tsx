@@ -47,7 +47,7 @@ export function ScoutTab() {
     const timer = setTimeout(() => ctrl.abort(), 8000)
     try {
       const [zRes, dRes] = await Promise.all([
-        fetch('/api/zones', { signal: ctrl.signal }),
+        fetch(`/api/zones?assigned_to=${encodeURIComponent(WORKER_NAME)}`, { signal: ctrl.signal }),
         fetch('/api/detections', { signal: ctrl.signal }),
       ])
       if (!zRes.ok || !dRes.ok) throw new Error('API error')

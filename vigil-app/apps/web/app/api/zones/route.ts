@@ -8,10 +8,14 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const tag_code = url.searchParams.get('tag_code')
+    const assigned_to = url.searchParams.get('assigned_to')
 
-    // If no tag_code provided, return all zones (used by dashboard)
+    // If no tag_code provided, return all zones (used by dashboard),
+    // optionally filtered to one worker's assigned zones (worker app).
     if (!tag_code) {
-      const allZones = await db.select().from(zones)
+      const allZones = assigned_to
+        ? await db.select().from(zones).where(eq(zones.assigned_to, assigned_to))
+        : await db.select().from(zones)
       return NextResponse.json(allZones)
     }
 
