@@ -41,6 +41,7 @@ export interface Zone {
   y: number
   w: number
   h: number
+  assigned_to: string | null
 }
 
 export interface Detection {

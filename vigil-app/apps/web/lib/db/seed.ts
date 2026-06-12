@@ -99,6 +99,7 @@ async function seed() {
       y: 3 + (row - 1) * 5.2,
       w: SEG_W,
       h: 3.8,
+      assigned_to: row <= 3 ? 'Meet' : null,
     }
   })
 
