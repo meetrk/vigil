@@ -701,7 +701,19 @@ body {
   background: var(--canvas-soft, #f4f7f5); color: var(--head, #0f2015);
   border: 1px solid var(--border, #e6ece8);
   border-bottom-left-radius: 6px;
+  white-space: normal;
 }
+
+.ai-msg-bubble p { margin: 0 0 8px; }
+.ai-msg-bubble p:last-child { margin-bottom: 0; }
+.ai-msg-bubble ul, .ai-msg-bubble ol { margin: 4px 0 8px; padding-left: 18px; }
+.ai-msg-bubble li { margin: 2px 0; }
+.ai-msg-bubble strong { font-weight: 600; }
+.ai-msg-bubble code { font-size: 0.85em; padding: 1px 4px; border-radius: 4px; background: rgba(0,0,0,0.06); }
+.ai-msg-bubble h1, .ai-msg-bubble h2, .ai-msg-bubble h3 { font-size: 1em; font-weight: 600; margin: 8px 0 4px; }
+.ai-msg-bubble a { text-decoration: underline; }
+.ai-msg-bubble table { border-collapse: collapse; font-size: 0.85em; margin: 6px 0; }
+.ai-msg-bubble th, .ai-msg-bubble td { border: 1px solid rgba(0,0,0,0.12); padding: 3px 6px; }
 .ai-error {
   margin-top: 12px; padding: 10px 12px; border-radius: 10px;
   background: var(--risk-high-bg, #fde7e7); color: var(--risk-high-ink, #9b2424);
