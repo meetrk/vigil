@@ -1,39 +1,25 @@
-import { useId } from 'react'
-
 interface VigilLogoProps {
   size?: number
   color?: string
   className?: string
 }
 
-export function VigilLogo({ size = 38, color = '#9DC040', className }: VigilLogoProps) {
-  const uid = useId()
-  const lId = `${uid}-l`
-  const rId = `${uid}-r`
-  // Viewbox 160×100. Each shape is a full circle clipped 17px past center,
-  // showing ~65% of the circle so the mark reads as a wide C/D pair.
+export function VigilLogo({ size = 38, color = '#A6BF4C', className }: VigilLogoProps) {
+  // Aspect ratio 366:242
   const h = size
-  const w = Math.round(size * 1.6)
+  const w = Math.round(size * (366 / 242))
   return (
     <svg
       width={w}
       height={h}
-      viewBox="0 0 160 100"
+      viewBox="0 0 366 242"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       aria-label="Vigil logo"
     >
-      <defs>
-        <clipPath id={lId}>
-          <rect x="0" y="0" width="67" height="100" />
-        </clipPath>
-        <clipPath id={rId}>
-          <rect x="93" y="0" width="67" height="100" />
-        </clipPath>
-      </defs>
-      <circle cx="50" cy="50" r="50" fill={color} clipPath={`url(#${lId})`} />
-      <circle cx="110" cy="50" r="50" fill={color} clipPath={`url(#${rId})`} />
+      <path fill={color} d="M107.109436,33.003616 C124.539482,33.002224 141.483612,33.002224 158.709198,33.002224 C158.709198,95.868690 158.709198,158.221313 158.709198,220.851822 C156.988510,220.957306 155.533691,221.122360 154.078690,221.124054 C138.422302,221.142395 122.745255,221.653275 107.113564,221.031357 C69.607697,219.539169 42.442715,201.102264 26.061136,167.872055 C4.722143,124.585709 19.799833,73.669899 61.079868,47.351273 C74.921341,38.526459 90.097427,33.517101 107.109436,33.003616 z"/>
+      <path fill={color} d="M327.152039,123.000015 C327.152161,155.789474 327.152161,188.078949 327.152161,220.830688 C325.156555,220.947937 323.557098,221.121338 321.957367,221.123550 C306.964203,221.144318 291.964417,221.423477 276.979156,221.078400 C241.090363,220.251938 214.009369,203.475586 197.110001,172.499802 C177.325897,136.236496 180.844986,100.434990 206.503281,68.091148 C224.545380,45.347992 248.817734,33.178005 278.383057,33.017128 C294.356567,32.930206 310.330933,33.001648 327.151947,33.001648 C327.151947,63.042999 327.151947,92.771507 327.152039,123.000015 z"/>
     </svg>
   )
 }
