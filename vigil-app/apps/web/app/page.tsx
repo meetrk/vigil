@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { VigilLogo } from '@/components/ui/VigilLogo'
 
 export default function LandingPage() {
   return (
@@ -17,20 +18,8 @@ export default function LandingPage() {
     >
       {/* Logo */}
       <div style={{ textAlign: 'center' }}>
-        <div
-          style={{
-            width: 72,
-            height: 72,
-            borderRadius: 20,
-            background: '#9fe870',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 20px',
-            fontSize: 36,
-          }}
-        >
-          🌿
+        <div style={{ margin: '0 auto 20px', display: 'flex', justifyContent: 'center' }}>
+          <VigilLogo size={64} />
         </div>
         <h1
           style={{
