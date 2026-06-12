@@ -3,6 +3,8 @@
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport } from 'ai'
 import { useEffect, useRef, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 const SUGGESTIONS = [
   "What's our biggest hotspot right now?",
@@ -80,7 +82,15 @@ export function AIChatPanel({ open, onClose }: AIChatPanelProps) {
                   .join('')
                 return (
                   <div key={m.id} className={`ai-msg ai-msg-${m.role}`}>
-                    <div className="ai-msg-bubble">{text || (m.role === 'assistant' && isBusy ? '…' : '')}</div>
+                    <div className="ai-msg-bubble">
+                      {m.role === 'assistant' ? (
+                        text ? (
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+                        ) : isBusy ? '…' : ''
+                      ) : (
+                        text
+                      )}
+                    </div>
                   </div>
                 )
               })}
