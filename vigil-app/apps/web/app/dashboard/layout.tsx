@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useState, useRef, useEffect } from 'react'
 import { AIChatPanel } from '@/components/dashboard/AIChatPanel'
 import { Icon } from '@/components/dashboard/Icons'
+import { VigilLogo } from '@/components/ui/VigilLogo'
 
 const NAV = [
   { href: '/dashboard', label: 'Overview', icon: 'overview' },
@@ -19,9 +20,7 @@ function Sidebar({ pathname }: { pathname: string }) {
   return (
     <aside className="sidebar">
       <div className="sb-brand">
-        <div className="sb-logo">
-          <Icon name="eye" size={21} />
-        </div>
+        <VigilLogo size={38} />
         <div>
           <div className="sb-brand-name">Vigil</div>
           <div className="sb-brand-sub">Hofgut Grünwald</div>

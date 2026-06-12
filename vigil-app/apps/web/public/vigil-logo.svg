@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 44" fill="none">
+  <!-- Left shape: C-mark (flat right edge, rounded left) -->
+  <path d="M 22 0 A 22 22 0 0 0 22 44 Z" fill="#9DC040"/>
+  <!-- Right shape: D-mark (flat left edge, rounded right) -->
+  <path d="M 28 0 A 22 22 0 0 1 28 44 Z" fill="#9DC040"/>
+</svg>
