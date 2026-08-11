@@ -89,10 +89,11 @@ async function seed() {
       greenhouse_id: gh.id,
       tag_code: `VIGIL-ROW-${num}`,
       label: `Row ${i + 1}`,
-      x: 5 + col * 33,        // 5%, 38%, 71%
-      y: 5 + row * 12,         // 5%, 17%, 29%, 41%
-      w: 30,
-      h: 8,
+      // Centered 3×4 grid: 4% margins on all sides + 4% gaps + 28% wide / 20% tall cells
+      x: 4 + col * 32,        // 4%, 36%, 68%  → ends 32%, 64%, 96% (right margin = 4%)
+      y: 4 + row * 24,        // 4%, 28%, 52%, 76% → ends 24%, 48%, 72%, 96% (bottom margin = 4%)
+      w: 28,
+      h: 20,
     })
   }
 
