@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { put } from '@vercel/blob'
-import { generateText, Output, gateway } from 'ai'
+import { generateText, Output } from 'ai'
+import { getChatModel } from '@/lib/ai'
 import { z } from 'zod'
 import { db, floor_plans, zones, greenhouses, isDbConfigured } from '@/lib/db'
 import { eq } from 'drizzle-orm'
@@ -57,8 +58,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Extract zone layout via vision model
+    const { model } = getChatModel()
     const { output } = await generateText({
-      model: gateway('anthropic/claude-sonnet-4.6'),
+      model,
       output: Output.object({ schema: ZoneExtractionSchema }),
       messages: [
         {

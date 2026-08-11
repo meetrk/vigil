@@ -1,8 +1,6 @@
 import { NextRequest } from 'next/server'
-import { streamText, convertToModelMessages, type UIMessage, type LanguageModel } from 'ai'
-import { gateway } from 'ai'
-import { createOpenRouter } from '@openrouter/ai-sdk-provider'
-import { createAnthropic } from '@ai-sdk/anthropic'
+import { streamText, convertToModelMessages, type UIMessage } from 'ai'
+import { getChatModel } from '@/lib/ai'
 import {
   db,
   zones,
@@ -107,28 +105,7 @@ ${context}`
 
     const modelMessages = await convertToModelMessages(messages)
 
-    // Pick the model based on which credential is configured.
-    // Detect by key prefix so the same `ANTHROPIC_API_KEY` slot can hold either a
-    // real Anthropic key or an OpenRouter key (existing convention in this repo).
-    const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY
-    const OPENROUTER_KEY = process.env.OPENROUTER_API_KEY ?? (ANTHROPIC_KEY?.startsWith('sk-or-') ? ANTHROPIC_KEY : undefined)
-    const REAL_ANTHROPIC_KEY = ANTHROPIC_KEY?.startsWith('sk-ant-') ? ANTHROPIC_KEY : undefined
-
-    let model: LanguageModel
-    let providerBranch: string
-    if (OPENROUTER_KEY) {
-      const openrouter = createOpenRouter({ apiKey: OPENROUTER_KEY })
-      model = openrouter.chat('anthropic/claude-sonnet-4.5')
-      providerBranch = 'openrouter'
-    } else if (REAL_ANTHROPIC_KEY) {
-      const anthropic = createAnthropic({ apiKey: REAL_ANTHROPIC_KEY })
-      model = anthropic('claude-sonnet-4-5')
-      providerBranch = 'anthropic'
-    } else {
-      // Vercel AI Gateway via AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN
-      model = gateway('anthropic/claude-sonnet-4.6')
-      providerBranch = 'gateway'
-    }
+    const { model, providerBranch } = getChatModel()
 
     console.log(`[POST /api/chat] provider=${providerBranch}`)
 
